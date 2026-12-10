@@ -31,3 +31,7 @@ function route(){var h=(location.hash||"#home").slice(1);if(!document.getElement
  [].forEach.call(document.querySelectorAll("section"),function(s){s.className=s.id==h?"on":""});
  [].forEach.call(document.querySelectorAll("#nav a"),function(a){a.className=a.getAttribute("href")=="#"+h?"on":""});window.scrollTo(0,0);rAcct();rBuy();rAdmin()}
 window.addEventListener("hashchange",route);route();
+
+document.getElementById('tk').innerHTML=wins.concat(wins).map(function(w){return '🏆 '+w[0]+' — '+w[1]+' — '+w[2]+' ج.س'}).join(' &nbsp;•&nbsp; ');
+var H=[['الجمعة الماضية',[4,11,19,27,33,40,46],'لا فائز بالكبرى، الجائزة ترحّلت'],['قبل أسبوعين',[2,9,14,22,31,38,45],'6 أرقام: فائز واحد'],['قبل 3 أسابيع',[7,15,21,29,34,41,48],'لا فائز بالكبرى، الجائزة ترحّلت'],['قبل 4 أسابيع',[1,8,17,24,30,37,44],'5 أرقام: 3 فائزين']];
+document.getElementById('hist').innerHTML=H.map(function(x){return '<div class=hist><b>'+x[0]+'</b><span class=bl>'+x[1].map(function(v){return '<i class=mb>'+v+'</i>'}).join('')+'</span><span class=mut>'+x[2]+'</span></div>'}).join('');
