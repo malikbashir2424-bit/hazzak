@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حظّك | السحب الأسبوعي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><div class="logo">حظّ<span>ك</span></div><div class="pill" id="jtop">الجائزة: ...</div></header>
+<main>
+<div class="demo">نسخة تجريبية لمعاينة الشكل — البيانات والمبالغ والمشاركون وهميون</div>
+
+<section id="home" class="on">
+ <div class="card hero">
+  <div style="opacity:.9">السحب القادم يبدأ بعد</div>
+  <div class="cd"><div><b id="d">0</b><small>يوم</small></div><div><b id="h">0</b><small>ساعة</small></div><div><b id="m">0</b><small>دقيقة</small></div><div><b id="s">0</b><small>ثانية</small></div></div>
+  <div class="mut" style="color:#fff;opacity:.8">الجمعة 9:00 مساءً بتوقيت السودان</div>
+  <div style="margin-top:14px;opacity:.9">الجائزة الكبرى الحالية</div>
+  <div class="big" id="jbig">0 ج.س</div>
+  <div style="margin-top:14px"><a class="btn" href="#buy">اشترِ تذكرتك الآن</a></div>
+ </div>
+ <div class="card stats"><div><b id="np">0</b><span class="mut">مشارك</span></div><div><b>1,000</b><span class="mut">سعر التذكرة ج.س</span></div><div><b id="nw">3</b><span class="mut">فائزون سابقون</span></div></div>
+ <div class="card"><h2>نتائج آخر سحب</h2><div class="balls" id="lastres" style="margin:8px 0"></div><div class="mut" style="text-align:center">الجمعة الماضية — بدون فائز بالكبرى، الجائزة ترحّلت لهذا الأسبوع 🔥</div></div>
+ <div class="card"><h2>كيف تشارك؟</h2><div class="steps">
+  <div><i>1</i><div><h3>اختر أرقامك</h3><span class="mut">7 أرقام من 1 إلى 49، أو اترك الموقع يختار لك.</span></div></div>
+  <div><i>2</i><div><h3>ادفع</h3><span class="mut">عبر بنكك أو فوري أو فيزا، وتتأكد تذكرتك.</span></div></div>
+  <div><i>3</i><div><h3>شاهد السحب</h3><span class="mut">الأرقام تظهر واحداً تلو الآخر أمام الجميع على الموقع.</span></div></div></div></div>
+</section>
+
+<section id="buy">
+ <div class="card"><h2>اختر أرقامك</h2><div class="mut">اختر 7 أرقام من 1 إلى 49 <b id="cnt">(0/7)</b></div>
+  <div id="pick"></div>
+  <div class="balls" id="mine"></div>
+  <button class="btn sec" id="rnd">اختيار عشوائي 🎲</button></div>
+ <div class="card" id="bcard"></div>
+</section>
+
+<section id="draw">
+ <div class="card" style="text-align:center"><h2>السحب المباشر</h2>
+  <div class="mut" id="dst">السحب يبدأ عند انتهاء العدّ التنازلي</div>
+  <canvas id="cv" width="360" height="470"></canvas>
+  <button class="btn" id="sim">معاينة شكل السحب ▶</button><p style="text-align:center;margin:8px 0 0"><button class="lnk" onclick="muted=!muted;this.textContent=muted?'🔇 الصوت مغلق':'🔊 الصوت يعمل'">🔊 الصوت يعمل</button></p></div>
+ <div class="card"><h2>الجوائز</h2><table><tr><th>المطابقة</th><th>من الجائزة</th></tr><tr><td>7 أرقام (الجائزة الكبرى)</td><td>35%</td></tr><tr><td>6 أرقام</td><td>15%</td></tr><tr><td>5 أرقام</td><td>12%</td></tr><tr><td>4 أرقام</td><td>8%</td></tr></table><div class="mut" style="margin-top:8px">تُقسَّم حصة كل فئة بالتساوي بين من يطابقها: من يطابق 7 أرقام يتقاسم الجائزة الكبرى مع بقية أصحابها لو تعدّدوا، وهكذا لباقي الفئات. إذا لم يفز أحد بالجائزة الكبرى تُرحَّل إلى السحب التالي وتكبر.</div></div>
+</section>
+
+<section id="admin"></section>
+<section id="acct"></section>
+
+<section id="people"><div class="card"><h2>المشاركون <span class="tag" id="np2"></span></h2><div class="list" id="pl"></div></div></section>
+
+<section id="win"><div class="card"><h2>الفائزون</h2><div class="list" id="wl"></div></div></section>
+
+<section id="rules"><div class="card"><h2>القواعد والشفافية</h2>
+ <div class="list">
+ <div class="item"><span>سعر التذكرة 1,000 جنيه، ولكل تذكرة 7 أرقام من 1 إلى 49.</span></div>
+ <div class="item"><span>السحب أسبوعي وعلني على الموقع، رقماً بعد رقم.</span></div>
+ <div class="item"><span>70% من المبيعات جوائز، والباقي للتشغيل.</span></div>
+ <div class="item"><span>حصة كل فئة تُقسَّم بالتساوي بين فائزيها.</span></div>
+ <div class="item"><span>تُنشر قائمة المشاركين وأعدادهم قبل السحب.</span></div>
+ <div class="item"><span>يظهر اسم الفائز بموافقته فقط.</span></div></div></div>
+ <div class="card"><h2>أسئلة شائعة</h2><details><summary>متى أستلم جائزتي؟</summary><p class="mut">الجوائز الصغيرة تضاف إلى رصيدك بعد السحب، والكبرى تُحوَّل بعد التحقق من الهوية.</p></details><details><summary>كيف أشحن رصيدي؟</summary><p class="mut">من تبويب «حسابي» عبر بنكك أو فوري أو فيزا.</p></details><details><summary>هل تتطابق تذاكري تلقائياً؟</summary><p class="mut">نعم، كل تذاكرك محفوظة في حسابك وتُطابَق بعد كل سحب.</p></details></div>
+ <div class="card"><h3>تواصل معنا</h3><span class="mut">واتساب: 09XXXXXXXX — بريد: info@example.com</span></div></section>
+<div style="text-align:center;font-size:12px;color:var(--mut);padding:0 16px 16px">للبالغين 18 سنة فأكثر فقط · <a href="#admin" style="color:inherit">الإدارة</a></div></main>
+<div id="toast"></div>
+<nav id="nav"><a href="#home"><b>🏠</b>الرئيسية</a><a href="#buy"><b>🎟️</b>تذكرة</a><a href="#draw"><b>🎰</b>السحب</a><a href="#acct"><b>👤</b>حسابي</a><a href="#win"><b>🏆</b>الفائزون</a><a href="#rules"><b>📜</b>القواعد</a></nav>
+
+<script src="js/account.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
