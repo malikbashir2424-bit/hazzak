@@ -43,8 +43,7 @@
       var i = await HZ.rpc('current_info');
       HZ.info = i; skew = new Date(i.now).getTime() - Date.now();
       var j = HZ.nf(i.jackpot);
-      $('jbig').textContent = j + ' ج.س'; $('jtop').textContent = 'الجائزة: ' + j;
-      $('np').textContent = nf(i.participants || 0); $('np2').textContent = nf(i.participants || 0); $('nt').textContent = nf(i.tickets || 0);
+      $('jbig').innerHTML = j + ' <small>ج.س</small>'; $('jtop').textContent = 'الجائزة: ' + j;
       if (i.ticket_price) $('pr').textContent = nf(i.ticket_price);
       $('cdwhen').textContent = i.open ? HZ.date(i.draw_time) : '';
       $('pausebar').style.display = i.paused ? 'block' : 'none';
@@ -79,9 +78,10 @@
       var W = r[0] || [], H = r[1].data || [];
       if (H[0]) HZ.draw.lastDraw = H[0];
 
+      $('tk').className = W.length ? '' : 'still';
       $('tk').innerHTML = W.length ? W.concat(W).map(function (w) {
-        return '🏆 ' + esc(w.name || 'فائز') + ' — ' + w.matches + ' أرقام — ' + nf(w.prize) + ' ج.س';
-      }).join(' &nbsp;•&nbsp; ') : 'لا فائزين بعد، كن أول فائز!';
+        return esc(w.name || 'فائز') + ' — ' + w.matches + ' أرقام — ' + nf(w.prize) + ' ج.س';
+      }).join('<span class="sep"></span>') : 'لا فائزين بعد. أول فائز يظهر هنا.';
 
       $('wl').innerHTML = W.map(function (w) {
         return '<div class="item"><span>' + esc(w.name || 'فائز مجهول') + ' <span class="mut">(' + w.matches + ' أرقام)</span><br><span class="mut">' + HZ.date(w.draw_time) + '</span></span><b>' + nf(w.prize) + ' ج.س</b></div>';
@@ -119,7 +119,7 @@
   function salesClosed() { var i = HZ.info; return !i || !i.open || i.paused || (new Date(i.close_time) - (Date.now() + skew)) <= 0; }
 
   var lastMsg = { t: '', good: false, link: false };
-  var LINK = ' <a href="#tickets" class="lnk">🧾 عرض تذاكري ←</a>';
+  var LINK = ' <a href="#tickets" class="lnk">عرض تذاكري</a>';
   function renderBuy() {
     var b = $('bcard'); if (!b) return;
     if (!HZ.configured) { b.innerHTML = '<h2>الشراء</h2><p class="mut">الموقع قيد الإعداد.</p>'; return; }
@@ -127,7 +127,7 @@
     var price = (HZ.info && HZ.info.ticket_price) || 10000, closed = salesClosed(), paused = HZ.info && HZ.info.paused;
     b.innerHTML = '<h2>الدفع من رصيدك</h2><div class="item"><span>رصيدك</span><b>' + nf(HZ.balance) + ' ج.س</b></div>' +
       '<div class="item" style="margin-top:8px"><span>سعر التذكرة</span><b>' + nf(price) + ' ج.س</b></div>' +
-      (HZ.myTickets ? '<a class="item mytk" style="margin-top:8px" href="#tickets"><span>🧾 تذاكري في السحب القادم</span><b>' + HZ.myTickets + ' ←</b></a>' : '') +
+      (HZ.myTickets ? '<a class="item mytk" style="margin-top:8px" href="#tickets"><span>تذاكري في السحب القادم</span><b>' + HZ.myTickets + '</b></a>' : '') +
       (closed ? '<p class="note">' + (paused ? 'المبيعات متوقفة مؤقتاً.' : 'المبيعات مغلقة لهذا السحب. ستُفتح بعد السحب مباشرة.') + '</p>' : '') +
       '<div class="msg' + (lastMsg.good ? ' good' : '') + '" id="bm">' + esc(lastMsg.t) + (lastMsg.link ? LINK : '') + '</div>' +
       '<button class="btn" style="margin-top:10px" ' + (closed ? 'disabled' : '') + ' onclick="HZ.app.buy()">اشترِ التذكرة المختارة</button>' +
@@ -140,7 +140,7 @@
   P.buy = async function () {
     if (buying) return; if (sel.length !== 7) return bm('اختر 7 أرقام أولاً');
     buying = true;
-    try { var r = await buyOne(sel); bm('✅ تم شراء التذكرة: ' + sorted(sel).join(' - ') + '. رصيدك ' + nf(r.balance) + ' ج.س', true, true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
+    try { var r = await buyOne(sel); bm('تم شراء التذكرة: ' + sorted(sel).join(' - ') + '. رصيدك ' + nf(r.balance) + ' ج.س', true, true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
     catch (e) { bm(HZ.errMsg(e)); } finally { buying = false; }
   };
   P.buyRandom = async function () {
@@ -148,7 +148,7 @@
     var n = Math.max(1, Math.min(20, parseInt($('rq').value, 10) || 1)), done = 0, err = null; buying = true;
     try { for (var i = 0; i < n; i++) { await buyOne(rand7()); done++; } } catch (e) { err = e; }
     buying = false; await HZ.refresh(); P.loadInfo();
-    bm((done ? '✅ تم شراء ' + done + ' تذكرة عشوائية. ' : '') + (err ? HZ.errMsg(err) : ''), !err, done > 0);
+    bm((done ? 'تم شراء ' + done + ' تذكرة عشوائية. ' : '') + (err ? HZ.errMsg(err) : ''), !err, done > 0);
   };
 
   // ---------- التشغيل ----------

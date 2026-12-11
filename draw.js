@@ -6,7 +6,7 @@
   var cv = $('cv'), cx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1,
       SX = 180, SY = 135, SR = 118, RY = 300, SLY = 422, XS = [36, 84, 132, 180, 228, 276, 324],
       ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع'],
-      CL = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#8e44ad', '#d4a017', '#e76f51'];
+      CL = ['#FFC72C', '#E0453A', '#2E9B5F', '#3D63DD', '#FF8A1F', '#8A4FD1', '#16A3B5'];
   cv.width = 360 * dpr; cv.height = 470 * dpr; cx.scale(dpr, dpr);
 
   var balls = [], final = [], cur = null, phase = 'idle', pt = 0, mixT = 3600, idx = 0, nums = [],
@@ -39,7 +39,7 @@
     } catch (e) {}
   }
   function fan() { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { beep(f, .7); }, i * 160); }); }
-  D.toggleMute = function () { muted = !muted; if (muted) rumble(false); $('mute').textContent = muted ? '🔇 الصوت مغلق' : '🔊 الصوت يعمل'; };
+  D.toggleMute = function () { muted = !muted; if (muted) rumble(false); $('mute').textContent = muted ? 'تشغيل الصوت' : 'كتم الصوت'; };
 
   // ---------- الفيزياء ----------
   function mk() {
@@ -123,7 +123,7 @@
         else {
           phase = 'done'; cur = null; running = false; fan(); rumble(false);
           for (var z = 0; z < 6; z++) burst(40 + z * 56, 150);
-          var sb = $('sim'); sb.disabled = false; sb.textContent = 'أعد مشاهدة آخر سحب ▶';
+          var sb = $('sim'); sb.disabled = false; sb.textContent = 'أعد مشاهدة آخر سحب';
           var cb = onDone; onDone = null; if (cb) cb();
         }
       }
@@ -138,7 +138,7 @@
     cx.beginPath(); cx.arc(x, y, r, 0, 6.283); cx.fillStyle = bg; cx.fill();
     cx.beginPath(); cx.arc(x, y, r * .6, 0, 6.283); cx.fillStyle = 'rgba(255,255,255,.96)'; cx.fill();
     cx.beginPath(); cx.ellipse(x - r * .4, y - r * .46, r * .22, r * .12, -.6, 0, 6.283); cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fill();
-    cx.fillStyle = '#14213d'; cx.font = '800 ' + Math.round(r * .78) + 'px Cairo,Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillStyle = '#14213d'; cx.font = '400 ' + Math.round(r * .82) + 'px Lalezar,Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.fillText(show ? n : '?', x, y + 1);
   }
   function rr(x, y, w, h) { cx.fillRect(x, y, w, h); cx.strokeRect(x, y, w, h); }
@@ -149,37 +149,37 @@
     if (phase === 'hover' && pt > 1500) { var zk = Math.min(1, (pt - 1500) / 1300); z = 1 + .45 * zk * zk; }
     else if (phase === 'tube' && pt < 700) z = 1.45 - .45 * pt / 700;
     if (z !== 1) { cx.translate(SX, SY + SR); cx.scale(z, z); cx.translate(-SX, -(SY + SR)); }
-    var g = cx.createLinearGradient(0, 0, 0, 470); g.addColorStop(0, '#0f1b2d'); g.addColorStop(1, '#07101c'); cx.fillStyle = g; cx.fillRect(-10, -10, 380, 490);
-    var gl = cx.createRadialGradient(SX, SY, SR * .6, SX, SY, SR * 1.55); gl.addColorStop(0, 'rgba(245,197,66,' + (phase === 'mix' ? .28 : .1) + ')'); gl.addColorStop(1, 'rgba(245,197,66,0)'); cx.fillStyle = gl; cx.fillRect(-10, -10, 380, 490);
+    var g = cx.createLinearGradient(0, 0, 0, 470); g.addColorStop(0, '#233574'); g.addColorStop(1, '#111A45'); cx.fillStyle = g; cx.fillRect(-10, -10, 380, 490);
+    var gl = cx.createRadialGradient(SX, SY, SR * .6, SX, SY, SR * 1.55); gl.addColorStop(0, 'rgba(255,199,44,' + (phase === 'mix' ? .28 : .1) + ')'); gl.addColorStop(1, 'rgba(255,199,44,0)'); cx.fillStyle = gl; cx.fillRect(-10, -10, 380, 490);
     var gs = cx.createRadialGradient(SX - SR * .3, SY - SR * .35, SR * .1, SX, SY, SR); gs.addColorStop(0, 'rgba(180,210,255,.22)'); gs.addColorStop(1, 'rgba(60,100,170,.08)');
     cx.beginPath(); cx.arc(SX, SY, SR, 0, 6.283); cx.fillStyle = gs; cx.fill();
     balls.forEach(function (b) { if (b.in && b !== cur) ball(b.c, b.n, b.x, b.y, 11, true); });
     cx.fillStyle = 'rgba(255,255,255,.09)'; cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 2;
     rr(SX - 18, SY + SR - 4, 36, RY - (SY + SR) + 18); rr(18, RY - 18, 324, 36);
-    cx.setLineDash([4, 5]); cx.strokeStyle = 'rgba(245,197,66,.6)';
+    cx.setLineDash([4, 5]); cx.strokeStyle = 'rgba(255,199,44,.6)';
     XS.forEach(function (x) { cx.beginPath(); cx.moveTo(x, RY + 18); cx.lineTo(x, SLY - 22); cx.stroke(); cx.beginPath(); cx.arc(x, SLY, 21, 0, 6.283); cx.stroke(); });
     cx.setLineDash([]);
     final.forEach(function (b, i) {
       var r = 16 + (phase === 'land' && i === final.length - 1 ? 5 * Math.sin(Math.min(1, pt / 800) * 3.14) : 0);
       ball(b.c, b.n, XS[i], SLY, r, true);
-      if (phase === 'done' && mine.indexOf(b.n) > -1) { cx.beginPath(); cx.arc(XS[i], SLY, r + 4, 0, 6.283); cx.strokeStyle = '#f5c542'; cx.lineWidth = 3; cx.stroke(); }
+      if (phase === 'done' && mine.indexOf(b.n) > -1) { cx.beginPath(); cx.arc(XS[i], SLY, r + 4, 0, 6.283); cx.strokeStyle = '#FFC72C'; cx.lineWidth = 3; cx.stroke(); }
     });
     if (cur && (phase === 'hover' || phase === 'tube')) {
-      cx.shadowColor = '#f5c542'; cx.shadowBlur = 22; ball(cur.c, cur.n, cur.x, cur.y, phase === 'hover' ? 11 + 5 * Math.min(1, pt / 1500) : 16, phase === 'tube'); cx.shadowBlur = 0;
+      cx.shadowColor = '#FFC72C'; cx.shadowBlur = 22; ball(cur.c, cur.n, cur.x, cur.y, phase === 'hover' ? 11 + 5 * Math.min(1, pt / 1500) : 16, phase === 'tube'); cx.shadowBlur = 0;
     }
-    if (phase === 'hover' && pt > 1500) { cx.beginPath(); cx.arc(SX, SY + SR - 16, 22 + (pt % 400) / 14, 0, 6.283); cx.strokeStyle = 'rgba(245,197,66,' + (1 - (pt % 400) / 400) + ')'; cx.lineWidth = 3; cx.stroke(); }
+    if (phase === 'hover' && pt > 1500) { cx.beginPath(); cx.arc(SX, SY + SR - 16, 22 + (pt % 400) / 14, 0, 6.283); cx.strokeStyle = 'rgba(255,199,44,' + (1 - (pt % 400) / 400) + ')'; cx.lineWidth = 3; cx.stroke(); }
     cx.beginPath(); cx.arc(SX, SY, SR, 0, 6.283); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 4; cx.stroke();
     cx.beginPath(); cx.arc(SX, SY, SR - 10, 3.6, 4.5); cx.strokeStyle = 'rgba(255,255,255,.5)'; cx.lineWidth = 5; cx.stroke();
     parts.forEach(function (p) { cx.globalAlpha = Math.max(0, p.l); cx.fillStyle = p.c; cx.fillRect(p.x, p.y, 5, 5); }); cx.globalAlpha = 1;
-    if (flash > 0) { cx.fillStyle = 'rgba(245,197,66,' + flash * .25 + ')'; cx.fillRect(-10, -10, 380, 490); }
+    if (flash > 0) { cx.fillStyle = 'rgba(255,199,44,' + flash * .25 + ')'; cx.fillRect(-10, -10, 380, 490); }
     if (phase === 'cd') {
       var c0 = 3 - Math.floor(pt / 1000), f = 1 - (pt % 1000) / 1000;
-      cx.fillStyle = 'rgba(7,16,28,.55)'; cx.fillRect(-10, -10, 380, 490); cx.fillStyle = '#f5c542';
-      cx.font = '800 ' + Math.round(90 + 60 * f) + 'px Cairo,Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.globalAlpha = .4 + .6 * f;
+      cx.fillStyle = 'rgba(17,26,69,.6)'; cx.fillRect(-10, -10, 380, 490); cx.fillStyle = '#FFC72C';
+      cx.font = '400 ' + Math.round(90 + 60 * f) + 'px Lalezar,Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.globalAlpha = .4 + .6 * f;
       cx.fillText(c0 > 0 ? c0 : '', SX, 235); cx.globalAlpha = 1;
     }
     if (phase === 'land' && pt < 1000 && final.length) {
-      cx.globalAlpha = 1 - pt / 1000; cx.fillStyle = '#fff'; cx.font = '800 ' + Math.round(70 + pt / 12) + 'px Cairo,Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.globalAlpha = 1 - pt / 1000; cx.fillStyle = '#fff'; cx.font = '400 ' + Math.round(70 + pt / 12) + 'px Lalezar,Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
       cx.fillText(final[final.length - 1].n, SX, 200); cx.globalAlpha = 1;
     }
     cx.restore();
@@ -209,7 +209,7 @@
     var T = r.data || []; if (!T.length) return;
     mine = T[0].numbers.slice();
     var total = T.reduce(function (s, t) { return s + Number(t.prize || 0); }, 0);
-    var h = '<h2>تذاكرك في هذا السحب</h2>' + (total > 0 ? '<div class="note" style="font-weight:800">🎉 مبروك! ربحت ' + nf(total) + ' ج.س، أُضيفت إلى رصيدك.</div>' : '<p class="mut">لم تربح هذه المرة، بالتوفيق في السحب القادم.</p>');
+    var h = '<h2>تذاكرك في هذا السحب</h2>' + (total > 0 ? '<div class="note win">مبروك، ربحت ' + nf(total) + ' ج.س، أُضيفت إلى رصيدك.</div>' : '<p class="mut">لم تربح هذه المرة، بالتوفيق في السحب القادم.</p>');
     h += '<div class="list">' + T.map(function (t) {
       return '<div class="item col"><span class="bl">' + t.numbers.map(function (n) { return '<i class="' + (row.numbers.indexOf(n) > -1 ? 'mh' : 'mb') + '">' + n + '</i>'; }).join('') + '</span><span class="between"><span class="mut">طابقت ' + t.matches + '</span>' + (t.prize > 0 ? '<span class="tag">' + nf(t.prize) + ' ج.س</span>' : '') + '</span></div>';
     }).join('') + '</div>';
@@ -218,7 +218,7 @@
   function finished(row) {
     return async function () {
       try { await summarize(row); } catch (e) { console.error(e); }
-      setT('انتهى السحب ✅');
+      setT('انتهى السحب');
       await HZ.refresh(); if (HZ.app) HZ.app.loadInfo(); if (HZ.app) HZ.app.loadPublic();
     };
   }
@@ -273,7 +273,7 @@
       var r = await HZ.sb.from('draws').select('*').eq('status', 'done').order('draw_time', { ascending: false }).limit(1), d = r.data && r.data[0];
       if (!d) { out.textContent = 'لا يوجد سحب سابق للتحقق منه بعد.'; return; }
       var okHash = hex(await sha(d.seed)) === d.seed_hash, calc = await derive(d.seed), okNums = JSON.stringify(calc) === JSON.stringify(d.numbers);
-      out.innerHTML = '<b>' + (okHash && okNums ? '✅ السحب سليم' : '❌ فشل التحقق') + '</b><br>' +
+      out.innerHTML = '<b>' + (okHash && okNums ? 'السحب سليم: الأرقام خرجت من الرقم السري المعلن' : 'فشل التحقق') + '</b><br>' +
         'سحب ' + HZ.date(d.draw_time) + '<br>' +
         (okHash ? '✔' : '✘') + ' الرقم السري يطابق البصمة المعلنة قبل السحب<br>' +
         (okNums ? '✔' : '✘') + ' الأرقام المحسوبة من الرقم السري = الأرقام التي خرجت<br>' +
