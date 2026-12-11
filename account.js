@@ -1,7 +1,7 @@
 // الحساب: تسجيل الدخول، الشحن، السحب، التذاكر
 (function () {
   var HZ = window.HZ, $ = HZ.$, esc = HZ.esc, nf = HZ.nf;
-  var A = HZ.acct = { mode: 'in', busy: false, wd: null };
+  var A = HZ.acct = { mode: 'in', busy: false, wd: null, open: {} };
 
   var KIND = { topup: 'شحن', ticket: 'شراء تذكرة', prize: 'جائزة', withdraw: 'سحب', withdraw_refund: 'استرجاع سحب', adjust: 'تسوية', ticket_refund: 'إرجاع ثمن تذكرة' };
   var ST = { pending: 'بانتظار المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض', paid: 'تم الدفع' };
@@ -49,6 +49,7 @@
       if (m === 'in') {
         var r = await HZ.sb.auth.signInWithPassword({ email: email, password: pass });
         if (r.error) throw r.error;
+        location.hash = '#home';
       } else if (m === 'up') {
         var name = $('au-name').value.trim();
         if (name.length < 2) return msg('au-msg', 'أدخل اسمك');
@@ -57,6 +58,7 @@
         if (s.error) throw s.error;
         if (s.data.user && s.data.user.identities && s.data.user.identities.length === 0) return msg('au-msg', 'هذا البريد مسجّل من قبل، سجّل دخولك');
         if (!s.data.session) { msg('au-msg', 'تم إرسال رابط التأكيد إلى بريدك. افتحه ثم سجّل دخولك.', true); return; }
+        location.hash = '#home';
       } else {
         var p = await HZ.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
         if (p.error) throw p.error;
@@ -65,7 +67,7 @@
     } catch (e) { msg('au-msg', HZ.errMsg(e)); }
     finally { btn.disabled = false; }
   };
-  A.logout = async function () { await HZ.sb.auth.signOut(); HZ.toast('تم تسجيل الخروج'); };
+  A.logout = async function () { A.open = {}; await HZ.sb.auth.signOut(); HZ.toast('تم تسجيل الخروج'); };
 
   function recoveryHtml() {
     return '<div class="card"><h2>كلمة مرور جديدة</h2><label>كلمة المرور الجديدة</label><input type="password" id="rc-pass" autocomplete="new-password"><div class="msg" id="rc-msg"></div><button class="btn" onclick="HZ.acct.saveNewPass()">حفظ</button></div>';
@@ -101,25 +103,29 @@
     h += '<label>صورة الإيصال (سكرين شوت)</label><input type="file" id="tp-file" accept="image/*" onchange="HZ.acct.preview()"><img id="tp-prev" class="thumb" alt="" style="display:none">';
     h += '<p class="note">تتم معالجة طلبات الشحن خلال 24 ساعة كحد أقصى. اشحن قبل السحب بوقت كافٍ.<br>ملاحظة: رقم العملية والصورة لا يُقبلان أكثر من مرة، وكل طلب يُطابَق مع الحساب البنكي قبل إضافة الرصيد.</p>';
     h += '<div class="msg" id="tp-msg"></div><button class="btn" id="tp-btn" onclick="HZ.acct.topup()">إرسال طلب الشحن</button></div>';
-    h += '<div class="card"><h2>طلبات الشحن</h2><div class="list" id="tp-list"><span class="mut">...</span></div></div>';
-
-    h += '<div class="card"><h2>سحب الرصيد</h2><p class="mut">السحب إلى حساب بنكك فقط. الحد الأدنى ' + nf(minW) + ' ج.س، ويحتاج تأكيد بريدك بالرمز.</p>';
-    h += '<label>المبلغ (ج.س)</label><input type="tel" id="wd-amt" inputmode="numeric">';
-    h += '<label>رقم حساب بنكك</label><input type="tel" id="wd-acc" inputmode="numeric" dir="ltr">';
-    h += '<label>اسم صاحب الحساب</label><input type="text" id="wd-name" maxlength="60">';
-    h += '<div class="msg" id="wd-msg"></div><button class="btn sec" id="wd-send" onclick="HZ.acct.wdCode()">إرسال رمز التأكيد إلى بريدي</button>';
-    h += '<div id="wd-s2" style="display:none"><label>الرمز الذي وصل إلى ' + esc(HZ.user.email) + '</label><input type="tel" id="wd-code" inputmode="numeric" maxlength="10" dir="ltr"><button class="btn" id="wd-go" style="margin-top:10px" onclick="HZ.acct.wdConfirm()">تأكيد وإرسال طلب السحب</button></div></div>';
-    h += '<div class="card"><h2>طلبات السحب</h2><div class="list" id="wd-list"><span class="mut">...</span></div></div>';
-
-    h += '<div class="card"><h2>كشف الحساب</h2><div class="list" id="lg-list"><span class="mut">...</span></div></div>';
-
-    h += '<div class="card"><h2>إعدادات</h2><label>الاسم</label><input type="text" id="st-name" maxlength="40" value="' + esc(p.name || '') + '">';
-    h += '<label>رقم الهاتف (اختياري)</label><input type="tel" id="st-phone" value="' + esc(p.phone || '') + '">';
-    h += '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="st-show" style="width:auto"' + (p.show_name ? ' checked' : '') + '> أظهر اسمي في قائمة الفائزين إذا فزت</label>';
-    h += '<div class="msg" id="st-msg"></div><button class="btn sec" onclick="HZ.acct.saveProfile()">حفظ</button></div>';
+    // باقي الأقسام: قائمة، كل قسم ينفتح عند الضغط عليه
+    h += fold('wd', 'سحب الرصيد',
+      '<p class="mut">السحب إلى حساب بنكك فقط. الحد الأدنى ' + nf(minW) + ' ج.س، ويحتاج تأكيد بريدك بالرمز.</p>' +
+      '<label>المبلغ (ج.س)</label><input type="tel" id="wd-amt" inputmode="numeric">' +
+      '<label>رقم حساب بنكك</label><input type="tel" id="wd-acc" inputmode="numeric" dir="ltr">' +
+      '<label>اسم صاحب الحساب</label><input type="text" id="wd-name" maxlength="60">' +
+      '<div class="msg" id="wd-msg"></div><button class="btn sec" id="wd-send" onclick="HZ.acct.wdCode()">إرسال رمز التأكيد إلى بريدي</button>' +
+      '<div id="wd-s2" style="display:none"><label>الرمز الذي وصل إلى ' + esc(HZ.user.email) + '</label><input type="tel" id="wd-code" inputmode="numeric" maxlength="10" dir="ltr"><button class="btn" id="wd-go" style="margin-top:10px" onclick="HZ.acct.wdConfirm()">تأكيد وإرسال طلب السحب</button></div>');
+    h += fold('tpl', 'طلبات الشحن', '<div class="list" id="tp-list"><span class="mut">...</span></div>');
+    h += fold('wdl', 'طلبات السحب', '<div class="list" id="wd-list"><span class="mut">...</span></div>');
+    h += fold('lg', 'كشف الحساب', '<div class="list" id="lg-list"><span class="mut">...</span></div>');
+    h += fold('st', 'الإعدادات',
+      '<label>الاسم</label><input type="text" id="st-name" maxlength="40" value="' + esc(p.name || '') + '">' +
+      '<label>رقم الهاتف (اختياري)</label><input type="tel" id="st-phone" value="' + esc(p.phone || '') + '">' +
+      '<div class="msg" id="st-msg"></div><button class="btn sec" onclick="HZ.acct.saveProfile()">حفظ</button>');
     h += '<div class="card"><button class="btn sec" onclick="HZ.acct.logout()">تسجيل الخروج</button></div>';
     return h;
   }
+  function fold(k, title, body) {
+    return '<details class="card fold" id="fd-' + k + '"' + (A.open[k] ? ' open' : '') + ' ontoggle="HZ.acct.tog(\'' + k + '\', this.open)"><summary><h2>' + title + '</h2></summary><div class="fold-b">' + body + '</div></details>';
+  }
+  A.tog = function (k, on) { A.open[k] = !!on; };
+  function shut(k) { A.open[k] = false; var d = $('fd-' + k); if (d) d.open = false; }
 
   A.destChange = function () {
     var r = document.querySelector('input[name=tpm]:checked'), d = $('tp-dest'); if (!d) return;
@@ -209,19 +215,29 @@
       var v = await HZ.sb.auth.verifyOtp({ email: HZ.user.email, token: code, type: 'email' });
       if (v.error) throw v.error;
       await HZ.rpc('request_withdrawal', { p_amount: A.wd.amount, p_account: A.wd.account, p_name: A.wd.name });
-      A.wd = null; HZ.toast('تم إرسال طلب السحب للمراجعة');
+      A.wd = null; A.open.wd = false; HZ.toast('تم إرسال طلب السحب للمراجعة');
       A.busy = false; await HZ.refresh(); A.render();
     } catch (e) { msg('wd-msg', HZ.errMsg(e)); }
     finally { A.busy = false; var b = $('wd-go'); if (b) b.disabled = false; }
   };
 
   A.saveProfile = async function () {
-    var name = $('st-name').value.trim(), phone = $('st-phone').value.trim().replace(/[\s-]/g, ''), show = $('st-show').checked;
+    var name = $('st-name').value.trim(), phone = $('st-phone').value.trim().replace(/[\s-]/g, '');
     if (name.length < 2) return msg('st-msg', 'أدخل اسمك');
     if (phone && !/^\+?\d{8,15}$/.test(phone)) return msg('st-msg', 'رقم الهاتف غير صحيح (أو اتركه فارغاً)');
-    var r = await HZ.sb.from('profiles').update({ name: name, phone: phone || null, show_name: show }).eq('id', HZ.user.id);
+    var r = await HZ.sb.from('profiles').update({ name: name, phone: phone || null }).eq('id', HZ.user.id);
     if (r.error) return msg('st-msg', HZ.errMsg(r.error));
-    HZ.toast('تم الحفظ'); HZ.refresh();
+    msg('st-msg', ''); shut('st'); HZ.toast('تم الحفظ'); HZ.refresh();
+  };
+
+  // خيار إظهار الاسم في قائمة الفائزين (في صفحة تذاكري، يُحفظ فور الضغط)
+  A.saveShow = async function (el) {
+    el.disabled = true;
+    var r = await HZ.sb.from('profiles').update({ show_name: el.checked }).eq('id', HZ.user.id);
+    el.disabled = false;
+    if (r.error) { el.checked = !el.checked; return HZ.toast(HZ.errMsg(r.error)); }
+    if (HZ.profile) HZ.profile.show_name = el.checked;
+    HZ.toast(el.checked ? 'سيظهر اسمك في قائمة الفائزين إذا فزت' : 'لن يظهر اسمك في قائمة الفائزين');
   };
 
   // ---------- القوائم ----------
@@ -258,7 +274,8 @@
       if (idx[t.draw_id] == null) { idx[t.draw_id] = groups.length; groups.push({ draw: t.draws || {}, id: t.draw_id, list: [] }); }
       groups[idx[t.draw_id]].list.push(t);
     });
-    var h = '<div class="card"><h2>تذاكري</h2><div class="mut">كل تذاكرك محفوظة هنا وتُطابَق تلقائياً بعد كل سحب.</div></div>';
+    var h = '<div class="card"><h2>تذاكري</h2><div class="mut">كل تذاكرك محفوظة هنا وتُطابَق تلقائياً بعد كل سحب.</div>' +
+      '<label class="chk"><input type="checkbox" id="tk-show"' + (HZ.profile && HZ.profile.show_name ? ' checked' : '') + ' onchange="HZ.acct.saveShow(this)"> أظهر اسمي في قائمة الفائزين إذا فزت</label></div>';
     if (!groups.length) h += '<div class="card"><p class="mut">لا توجد تذاكر بعد.</p><a class="btn" href="#buy">اشترِ تذكرتك الأولى</a></div>';
     groups.forEach(function (g) {
       var st = g.draw.status, dn = st === 'done' ? g.draw.numbers : null;

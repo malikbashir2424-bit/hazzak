@@ -59,10 +59,12 @@
     if (/already registered/i.test(m)) return 'هذا البريد مسجّل من قبل، سجّل دخولك';
     if (/Email not confirmed/i.test(m)) return 'أكّد بريدك من الرابط الذي وصلك أولاً';
     if (/expired or is invalid|Token has expired/i.test(m)) return 'الرمز غير صحيح أو منتهي';
+    if (/rate limit/i.test(m)) return 'تجاوزنا الحد المسموح لإرسال الإيميلات حالياً. حاول مرة أخرى بعد ساعة';
+    if (/Database error saving new user/i.test(m)) return 'تعذّر إنشاء الحساب بسبب خطأ في قاعدة البيانات';
     if (/seconds/i.test(m)) return 'انتظر دقيقة قبل إعادة المحاولة';
     if (/Password should be/i.test(m)) return 'كلمة المرور قصيرة (6 أحرف على الأقل)';
     if (/valid email|invalid format/i.test(m)) return 'البريد الإلكتروني غير صحيح';
-    return 'حدث خطأ، حاول مرة أخرى';
+    return 'حدث خطأ، حاول مرة أخرى' + (m ? ' (' + m.slice(0, 120) + ')' : '');
   };
 
   HZ.rpc = async function (name, args) {

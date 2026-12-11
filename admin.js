@@ -19,6 +19,11 @@
     try { await fn(); HZ.toast(okMsg); await AD.load(keepBody); if (HZ.app) HZ.app.loadInfo(); }
     catch (e) { HZ.toast(HZ.errMsg(e)); }
   }
+  // نموذج قابل للطي: مغلق افتراضياً، ويُغلق تلقائياً بعد الحفظ لأن الصفحة تُعاد رسمها
+  function fold(title, body, card) {
+    return card ? '<details class="card fold"><summary><h2>' + title + '</h2></summary><div class="fold-b">' + body + '</div></details>'
+                : '<details class="fold"><summary><h3>' + title + '</h3></summary><div class="fold-b">' + body + '</div></details>';
+  }
   function isAdmin() { return HZ.configured && HZ.profile && HZ.profile.is_admin; }
 
   AD.render = function () {
@@ -51,16 +56,16 @@
       nf(d.tickets_count) + ' تذكرة — ' + nf(d.participants) + ' مشارك — مبيعات ' + nf(d.sales) + ' ج.س</span></div>';
     h += '<button class="btn ' + (st.paused ? '' : 'sec') + '" style="margin-top:10px" onclick="HZ.admin.pause()">' + (st.paused ? '▶ استئناف المبيعات والسحب' : '⏸ إيقاف مؤقت (يوقف المبيعات والسحب الآلي)') + '</button>';
     if (d) {
-      h += '<label>إطلاق السحب مبكراً (تُغلق المبيعات فوراً)</label><div class="row2"><input type="tel" id="ad-dn" value="2" inputmode="numeric" style="width:70px"><span class="mut">دقيقة من الآن</span><button class="btn" onclick="HZ.admin.drawNow()">🚀 إطلاق</button></div>';
-      h += '<label>تعديل موعد السحب (بتوقيت السودان)</label><div class="row2"><input type="datetime-local" id="ad-rs"><button class="btn sec" onclick="HZ.admin.reschedule()">تعديل</button></div>';
-      h += '<label>إلغاء هذا السحب وإرجاع ثمن كل التذاكر</label><div class="row2"><input type="text" id="ad-cr" placeholder="السبب (يُسجَّل)"><button class="btn danger" onclick="HZ.admin.cancelDraw()">إلغاء</button></div>';
+      h += fold('إطلاق السحب مبكراً', '<p class="mut">تُغلق المبيعات فوراً، ويبدأ السحب بعد المدة التي تحددها.</p><div class="row2"><input type="tel" id="ad-dn" value="2" inputmode="numeric" style="width:70px"><span class="mut">دقيقة من الآن</span><button class="btn" onclick="HZ.admin.drawNow()">🚀 إطلاق</button></div>');
+      h += fold('تعديل موعد السحب', '<p class="mut">بتوقيت السودان.</p><div class="row2"><input type="datetime-local" id="ad-rs"><button class="btn sec" onclick="HZ.admin.reschedule()">تعديل</button></div>');
+      h += fold('إلغاء هذا السحب', '<p class="mut">يُلغى السحب ويُعاد ثمن كل التذاكر لأصحابها.</p><div class="row2"><input type="text" id="ad-cr" placeholder="السبب (يُسجَّل)"><button class="btn danger" onclick="HZ.admin.cancelDraw()">إلغاء</button></div>');
     }
     h += '<div class="msg" id="ad-dmsg"></div>';
     h += '<h3 style="margin-top:16px">💰 رقم الجاكبوت</h3>' +
       '<div class="item col"><span>المعروض للزوار الآن: <b>' + nf(st.jackpot_shown) + ' ج.س</b><br><span class="mut">الفعلي من المبيعات والمرحَّل: ' + nf(st.jackpot_real) +
       ' — المضمون منك: ' + nf(st.jackpot_min) + '</span>' + (st.owner_funded > 0 ? '<br><span class="mut">موّلت حتى الآن: ' + nf(st.owner_funded) + ' ج.س</span>' : '') + '</span></div>' +
-      '<label>الجاكبوت المضمون (ج.س) — اكتب 0 للإلغاء</label><div class="row2"><input type="tel" id="ad-jmin" value="' + (st.jackpot_min || 0) + '" inputmode="numeric" dir="ltr"><button class="btn" style="flex:0 0 90px" onclick="HZ.admin.jackpot()">حفظ</button></div>' +
-      '<p class="note">هذا الرقم يظهر للزوار ويُدفع كاملاً لو فاز أحد بالـ 7 أرقام. إذا كان الصندوق الفعلي أقل منه، الفرق يُموَّل منك لحظة السحب ويُسجَّل في السجل.</p>';
+      fold('تعديل الجاكبوت المضمون', '<label>الجاكبوت المضمون (ج.س) — اكتب 0 للإلغاء</label><div class="row2"><input type="tel" id="ad-jmin" value="' + (st.jackpot_min || 0) + '" inputmode="numeric" dir="ltr"><button class="btn" style="flex:0 0 90px" onclick="HZ.admin.jackpot()">حفظ</button></div>' +
+      '<p class="note">هذا الرقم يظهر للزوار ويُدفع كاملاً لو فاز أحد بالـ 7 أرقام. إذا كان الصندوق الفعلي أقل منه، الفرق يُموَّل منك لحظة السحب ويُسجَّل في السجل.</p>');
     $('ad-draw').innerHTML = h;
   }
   AD.jackpot = function () {
@@ -209,12 +214,11 @@
         '<div class="stats" style="margin:10px 0"><div><b>' + nf(u.balance) + '</b><span class="mut">الرصيد</span></div><div><b>' + nf(u.topups_sum) + '</b><span class="mut">شحن مقبول</span></div><div><b>' + nf(u.withdrawn_sum) + '</b><span class="mut">مسحوب</span></div>' +
         '<div><b>' + nf(u.prizes_sum) + '</b><span class="mut">جوائز</span></div><div><b>' + u.tickets + '</b><span class="mut">تذاكر</span></div></div>' +
         '<span class="flags">' + f.join('') + '</span>' +
-        '<h3 style="margin-top:12px">تسوية رصيد</h3><div class="mut">اكتب مبلغاً موجباً للإضافة أو سالباً للخصم، مع السبب (يظهر في كشف حساب المستخدم).</div>' +
-        '<input type="tel" id="au-adj" placeholder="مثال: 10000 أو -5000" dir="ltr"><input type="text" id="au-adjn" placeholder="السبب"><button class="btn sec" onclick="HZ.admin.adjust(\'' + u.id + '\')">تنفيذ التسوية</button>';
+        fold('تسوية رصيد', '<div class="mut">اكتب مبلغاً موجباً للإضافة أو سالباً للخصم، مع السبب (يظهر في كشف حساب المستخدم).</div>' +
+        '<input type="tel" id="au-adj" placeholder="مثال: 10000 أو -5000" dir="ltr"><input type="text" id="au-adjn" placeholder="السبب"><button class="btn sec" onclick="HZ.admin.adjust(\'' + u.id + '\')">تنفيذ التسوية</button>');
       if (!mine) {
-        h += '<h3 style="margin-top:12px">' + (u.blocked ? 'إعادة تفعيل الحساب' : 'إيقاف الحساب') + '</h3>' +
-          (u.blocked ? '' : '<input type="text" id="au-bn" placeholder="سبب الإيقاف (للسجل)">') +
-          '<button class="btn ' + (u.blocked ? '' : 'danger') + '" onclick="HZ.admin.block(\'' + u.id + '\',' + (!u.blocked) + ')">' + (u.blocked ? 'إعادة التفعيل' : 'إيقاف الحساب') + '</button>' +
+        h += (u.blocked ? '<h3 style="margin-top:12px">إعادة تفعيل الحساب</h3><button class="btn" onclick="HZ.admin.block(\'' + u.id + '\',false)">إعادة التفعيل</button>'
+                        : fold('إيقاف الحساب', '<input type="text" id="au-bn" placeholder="سبب الإيقاف (للسجل)"><button class="btn danger" onclick="HZ.admin.block(\'' + u.id + '\',true)">إيقاف الحساب</button>')) +
           '<button class="btn sec" style="margin-top:8px" onclick="HZ.admin.role(\'' + u.id + '\',' + (!u.is_admin) + ')">' + (u.is_admin ? 'سحب صلاحية الإدارة' : 'منح صلاحية الإدارة') + '</button>';
       }
       h += '<h3 style="margin-top:12px">آخر الحركات</h3><div class="list">' + (u.ledger || []).map(function (l) {
@@ -246,20 +250,20 @@
     $('ad-body').innerHTML = '<div class="card"><span class="mut">...</span></div>';
     try {
       var S = await HZ.rpc('admin_get_settings'), st = AD.stats || {};
-      var h = '<div class="card"><h2>الأسعار والحدود والجدولة</h2><p class="mut">التغيير يسري فوراً على العمليات الجديدة. تغيير ساعة أو يوم السحب يسري على السحوبات القادمة، ولتعديل السحب الحالي استخدم «تعديل موعد السحب».</p>';
+      var h = '<details class="card fold"><summary><h2>الأسعار والحدود والجدولة</h2></summary><div class="fold-b"><p class="mut">التغيير يسري فوراً على العمليات الجديدة. تغيير ساعة أو يوم السحب يسري على السحوبات القادمة، ولتعديل السحب الحالي استخدم «تعديل موعد السحب».</p>';
       ROWS.forEach(function (r) {
         h += '<label>' + r[1] + '</label><div class="row2"><input type="tel" id="s-' + r[0] + '" value="' + S[r[0]] + '" inputmode="numeric" dir="ltr"><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'' + r[0] + '\')">حفظ</button></div>';
       });
       h += '<label>يوم السحب الأسبوعي</label><div class="row2"><select id="s-draw_dow">' + DOW.map(function (d, i) { return '<option value="' + i + '"' + (Number(S.draw_dow) === i ? ' selected' : '') + '>' + d + '</option>'; }).join('') +
-        '</select><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'draw_dow\')">حفظ</button></div></div>';
-      h += '<div class="card"><h2>وسائل الدفع</h2><label class="chk"><input type="checkbox" id="s-bankak_enabled"' + (Number(S.bankak_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'bankak_enabled\')"> 🏦 بنكك</label>' +
-        '<label class="chk"><input type="checkbox" id="s-fawry_enabled"' + (Number(S.fawry_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'fawry_enabled\')"> 📱 فوري (عند التعطيل يظهر «قريباً»)</label></div>';
-      h += '<div class="card"><h2>نسب الجوائز من الصندوق (%)</h2><div class="shares">' + [1, 2, 3, 4, 5].map(function (i) {
+        '</select><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'draw_dow\')">حفظ</button></div></div></details>';
+      h += '<details class="card fold"><summary><h2>وسائل الدفع</h2></summary><div class="fold-b"><label class="chk"><input type="checkbox" id="s-bankak_enabled"' + (Number(S.bankak_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'bankak_enabled\')"> 🏦 بنكك</label>' +
+        '<label class="chk"><input type="checkbox" id="s-fawry_enabled"' + (Number(S.fawry_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'fawry_enabled\')"> 📱 فوري (عند التعطيل يظهر «قريباً»)</label></div></details>';
+      h += '<details class="card fold"><summary><h2>نسب الجوائز من الصندوق (%)</h2></summary><div class="fold-b"><div class="shares">' + [1, 2, 3, 4, 5].map(function (i) {
         return '<div><span class="mut">' + CLS[i - 1] + '</span><input type="tel" id="sh-' + i + '" value="' + S['share' + i] + '" inputmode="numeric" dir="ltr" oninput="HZ.admin.sum()"></div>';
-      }).join('') + '</div><div class="mut" id="sh-sum" style="margin:8px 0"></div><button class="btn sec" onclick="HZ.admin.shares()">حفظ النسب</button></div>';
-      h += '<div class="card"><h2>صندوق الجوائز</h2><div class="mut">المرحَّل: ' + (st.carry || []).map(function (v, i) { return CLS[i] + ' ' + nf(v); }).join(' | ') + '</div>' +
+      }).join('') + '</div><div class="mut" id="sh-sum" style="margin:8px 0"></div><button class="btn sec" onclick="HZ.admin.shares()">حفظ النسب</button></div></details>';
+      h += '<details class="card fold"><summary><h2>صندوق الجوائز</h2></summary><div class="fold-b"><div class="mut">المرحَّل: ' + (st.carry || []).map(function (v, i) { return CLS[i] + ' ' + nf(v); }).join(' | ') + '</div>' +
         '<label>إضافة من مالك الموقع إلى فئة</label><select id="ad-k">' + CLS.map(function (c, i) { return '<option value="' + (i + 1) + '">' + c + '</option>'; }).join('') +
-        '</select><label>المبلغ (ج.س)</label><input type="tel" id="ad-amt" inputmode="numeric"><div class="msg" id="ad-msg"></div><button class="btn sec" onclick="HZ.admin.addPool()">إضافة</button></div>';
+        '</select><label>المبلغ (ج.س)</label><input type="tel" id="ad-amt" inputmode="numeric"><div class="msg" id="ad-msg"></div><button class="btn sec" onclick="HZ.admin.addPool()">إضافة</button></div></details>';
       $('ad-body').innerHTML = h; AD.sum();
     } catch (e) { $('ad-body').innerHTML = '<div class="card"><span class="mut">' + esc(HZ.errMsg(e)) + '</span></div>'; }
   }

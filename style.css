@@ -200,3 +200,16 @@ nav a.on b::after{content:"";position:absolute;top:-8px;left:50%;width:26px;heig
   .ball.pop{animation:none}
   #toast{transition:none}
 }
+
+/* أقسام قابلة للطي (حسابي ولوحة الإدارة) */
+details.fold{padding:0;border:1px solid var(--line)}
+details.fold>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 16px;cursor:pointer}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2,details.fold>summary h3{margin:0}
+details.fold>summary::after{content:"";flex:none;width:9px;height:9px;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(-45deg);margin-top:-4px;transition:transform .2s}
+details.fold[open]>summary::after{transform:rotate(135deg);margin-top:4px}
+.fold-b{padding:0 16px 16px}
+.card>details.fold,.fold-b>details.fold,.item>details.fold{border-radius:4px;margin:10px 0 0;background:var(--paper)}
+.card>details.fold>summary,.fold-b>details.fold>summary{padding:10px 12px}
+.card>details.fold>.fold-b{padding:0 12px 12px}
+@media (prefers-reduced-motion:reduce){details.fold>summary::after{transition:none}}
