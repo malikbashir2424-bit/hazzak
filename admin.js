@@ -6,7 +6,7 @@
   var DOW = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var LOGS = { topup_approved: 'قبول شحن', topup_rejected: 'رفض شحن', withdraw_paid: 'دفع سحب', withdraw_rejected: 'رفض سحب', balance_adjust: 'تسوية رصيد',
     user_blocked: 'إيقاف حساب', user_unblocked: 'إعادة تفعيل حساب', admin_granted: 'منح صلاحية إدارة', admin_revoked: 'سحب صلاحية إدارة', pool_add: 'إضافة لصندوق الجوائز',
-    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب' };
+    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون' };
   var ROWS = [
     ['ticket_price', 'سعر التذكرة (ج.س)'], ['max_tickets', 'أقصى تذاكر للحساب في السحب الواحد'], ['min_topup', 'أقل مبلغ شحن (ج.س)'],
     ['max_topup', 'أقصى مبلغ شحن للطلب الواحد (ج.س)'], ['min_withdraw', 'أقل مبلغ سحب (ج.س)'], ['max_pending_topups', 'أقصى طلبات شحن معلّقة للحساب'],
@@ -56,8 +56,20 @@
       h += '<label>إلغاء هذا السحب وإرجاع ثمن كل التذاكر</label><div class="row2"><input type="text" id="ad-cr" placeholder="السبب (يُسجَّل)"><button class="btn danger" onclick="HZ.admin.cancelDraw()">إلغاء</button></div>';
     }
     h += '<div class="msg" id="ad-dmsg"></div>';
+    h += '<h3 style="margin-top:16px">💰 رقم الجاكبوت</h3>' +
+      '<div class="item col"><span>المعروض للزوار الآن: <b>' + nf(st.jackpot_shown) + ' ج.س</b><br><span class="mut">الفعلي من المبيعات والمرحَّل: ' + nf(st.jackpot_real) +
+      ' — المضمون منك: ' + nf(st.jackpot_min) + '</span>' + (st.owner_funded > 0 ? '<br><span class="mut">موّلت حتى الآن: ' + nf(st.owner_funded) + ' ج.س</span>' : '') + '</span></div>' +
+      '<label>الجاكبوت المضمون (ج.س) — اكتب 0 للإلغاء</label><div class="row2"><input type="tel" id="ad-jmin" value="' + (st.jackpot_min || 0) + '" inputmode="numeric" dir="ltr"><button class="btn" style="flex:0 0 90px" onclick="HZ.admin.jackpot()">حفظ</button></div>' +
+      '<p class="note">هذا الرقم يظهر للزوار ويُدفع كاملاً لو فاز أحد بالـ 7 أرقام. إذا كان الصندوق الفعلي أقل منه، الفرق يُموَّل منك لحظة السحب ويُسجَّل في السجل.</p>';
     $('ad-draw').innerHTML = h;
   }
+  AD.jackpot = function () {
+    var v = num('ad-jmin');
+    if (isNaN(v) || v < 0) return HZ.toast('أدخل رقماً');
+    var real = (AD.stats && AD.stats.jackpot_real) || 0;
+    if (!confirm(v > real ? 'الجاكبوت المضمون ' + nf(v) + ' ج.س. لو فاز أحد ستدفع الفرق (' + nf(v - real) + ' ج.س حالياً) من جيبك. متأكد؟' : 'حفظ الجاكبوت المضمون ' + nf(v) + ' ج.س؟')) return;
+    act(function () { return HZ.rpc('admin_set_setting', { p_key: 'jackpot_min', p_value: v }); }, 'تم تحديث رقم الجاكبوت');
+  };
   AD.pause = function () {
     var p = !(AD.stats && AD.stats.paused);
     if (!confirm(p ? 'إيقاف المبيعات والسحب الآلي؟' : 'استئناف المبيعات والسحب؟')) return;
