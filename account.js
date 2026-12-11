@@ -3,8 +3,9 @@
   var HZ = window.HZ, $ = HZ.$, esc = HZ.esc, nf = HZ.nf;
   var A = HZ.acct = { mode: 'in', busy: false, wd: null };
 
-  var KIND = { topup: 'شحن', ticket: 'شراء تذكرة', prize: 'جائزة 🎉', withdraw: 'سحب', withdraw_refund: 'استرجاع سحب', adjust: 'تسوية' };
+  var KIND = { topup: 'شحن', ticket: 'شراء تذكرة', prize: 'جائزة 🎉', withdraw: 'سحب', withdraw_refund: 'استرجاع سحب', adjust: 'تسوية', ticket_refund: 'إرجاع ثمن تذكرة' };
   var ST = { pending: 'بانتظار المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض', paid: 'تم الدفع' };
+  function inf(k, d) { return HZ.info && HZ.info[k] != null ? HZ.info[k] : d; }
 
   // ---------- العرض الرئيسي ----------
   A.render = function () {
@@ -16,13 +17,16 @@
     A.destChange();
     A.load();
   };
-  HZ.onAuth(function () { if (!A.busy && location.hash === '#acct') A.render(); });
+  HZ.onAuth(function () {
+    if (!A.busy && location.hash === '#acct') A.render();
+    if (location.hash === '#tickets') A.renderTickets();
+  });
 
   // ---------- تسجيل الدخول والتسجيل ----------
   function authHtml() {
     var m = A.mode, h = '<div class="card"><h2>' + (m === 'in' ? 'تسجيل الدخول' : m === 'up' ? 'إنشاء حساب' : 'استعادة كلمة المرور') + '</h2>';
     h += '<p class="mut">الحساب يحفظ تذاكرك ويطابقها تلقائياً بعد السحب، ويتيح لك شحن رصيدك مسبقاً.</p>';
-    if (m === 'up') h += '<label>الاسم</label><input type="text" id="au-name" maxlength="40" autocomplete="name"><label>رقم الهاتف</label><input type="tel" id="au-phone" placeholder="09XXXXXXXX" autocomplete="tel">';
+    if (m === 'up') h += '<label>الاسم</label><input type="text" id="au-name" maxlength="40" autocomplete="name">';
     h += '<label>البريد الإلكتروني</label><input type="email" id="au-email" autocomplete="email" dir="ltr">';
     if (m !== 'reset') h += '<label>كلمة المرور</label><input type="password" id="au-pass" autocomplete="' + (m === 'in' ? 'current-password' : 'new-password') + '">';
     if (m === 'up') h += '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="au-age" style="width:auto"> أؤكد أن عمري 18 سنة فأكثر</label>';
@@ -46,11 +50,10 @@
         var r = await HZ.sb.auth.signInWithPassword({ email: email, password: pass });
         if (r.error) throw r.error;
       } else if (m === 'up') {
-        var name = $('au-name').value.trim(), phone = $('au-phone').value.trim().replace(/[\s-]/g, '');
+        var name = $('au-name').value.trim();
         if (name.length < 2) return msg('au-msg', 'أدخل اسمك');
-        if (!/^\+?\d{8,15}$/.test(phone)) return msg('au-msg', 'أدخل رقم هاتف صحيح');
         if (!$('au-age').checked) return msg('au-msg', 'يجب تأكيد أن عمرك 18 سنة فأكثر');
-        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: { name: name, phone: phone } } });
+        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: { name: name } } });
         if (s.error) throw s.error;
         if (s.data.user && s.data.user.identities && s.data.user.identities.length === 0) return msg('au-msg', 'هذا البريد مسجّل من قبل، سجّل دخولك');
         if (!s.data.session) { msg('au-msg', 'تم إرسال رابط التأكيد إلى بريدك. افتحه ثم سجّل دخولك.', true); return; }
@@ -77,17 +80,26 @@
 
   // ---------- صفحة الحساب ----------
   function mainHtml() {
-    var p = HZ.profile || {}, minW = (HZ.info && HZ.info.min_withdraw) || 5000, C = HZ.cfg;
-    var h = '<div class="card hero"><div>أهلاً ' + esc(p.name || '') + '</div><div style="opacity:.85">رصيدك</div><div class="big" id="ac-bal">' + nf(HZ.balance) + ' ج.س</div></div>';
+    var p = HZ.profile || {}, minW = inf('min_withdraw', 50000), minT = inf('min_topup', 10000), maxT = inf('max_topup', 100000), C = HZ.cfg;
+    var bankOn = inf('bankak_enabled', true) !== false, fawryOn = inf('fawry_enabled', false) === true;
+    var h = '';
+    if (p.blocked) h += '<div class="pausebar">⛔ حسابك موقوف مؤقتاً. تواصل مع الدعم لمعرفة السبب.</div>';
+    h += '<div class="card hero"><div>أهلاً ' + esc(p.name || '') + '</div><div style="opacity:.85">رصيدك</div><div class="big" id="ac-bal">' + nf(HZ.balance) + ' ج.س</div></div>';
+    h += '<a class="card mytk" href="#tickets"><span>🧾 تذاكري' + (HZ.myTickets ? ' (' + HZ.myTickets + ' في السحب القادم)' : '') + '</span><span class="tag">عرض ←</span></a>';
 
     h += '<div class="card"><h2>شحن الرصيد</h2>';
-    h += '<label>المبلغ (ج.س)</label><input type="tel" id="tp-amt" value="10000" inputmode="numeric">';
-    h += '<div class="chips">' + [5000, 10000, 20000, 50000].map(function (v) { return '<button class="chip" onclick="document.getElementById(\'tp-amt\').value=' + v + '">' + nf(v) + '</button>'; }).join('') + '</div>';
-    h += '<label>طريقة الدفع</label><div class="pay"><label><input type="radio" name="tpm" value="bankak" checked onchange="HZ.acct.destChange()"><span>🏦 بنكك</span></label><label><input type="radio" name="tpm" value="fawry" onchange="HZ.acct.destChange()"><span>📱 فوري</span></label><label class="off"><input type="radio" name="tpm" disabled><span>💳 فيزا<br><small>قريباً</small></span></label></div>';
+    h += '<label>المبلغ (ج.س)</label><input type="tel" id="tp-amt" value="' + minT + '" inputmode="numeric">';
+    h += '<div class="mut">من ' + nf(minT) + ' إلى ' + nf(maxT) + ' ج.س للطلب الواحد</div>';
+    h += '<div class="chips">' + [10000, 20000, 50000, 100000].filter(function (v) { return v >= minT && v <= maxT; }).map(function (v) { return '<button class="chip" onclick="document.getElementById(\'tp-amt\').value=' + v + '">' + nf(v) + '</button>'; }).join('') + '</div>';
+    h += '<label>طريقة الدفع</label><div class="pay">' +
+      '<label' + (bankOn ? '' : ' class="off"') + '><input type="radio" name="tpm" value="bankak"' + (bankOn ? ' checked' : ' disabled') + ' onchange="HZ.acct.destChange()"><span>🏦 بنكك' + (bankOn ? '' : '<br><small>قريباً</small>') + '</span></label>' +
+      '<label' + (fawryOn ? '' : ' class="off"') + '><input type="radio" name="tpm" value="fawry"' + (fawryOn ? '' : ' disabled') + ' onchange="HZ.acct.destChange()"><span>📱 فوري' + (fawryOn ? '' : '<br><small>قريباً</small>') + '</span></label>' +
+      '<label class="off"><input type="radio" name="tpm" disabled><span>💳 فيزا<br><small>قريباً</small></span></label></div>';
     h += '<div class="item" id="tp-dest" style="margin-top:10px"></div>';
     h += '<label>رقم العملية</label><input type="text" id="tp-ref" maxlength="40" dir="ltr" placeholder="الرقم الظاهر في إيصال التحويل">';
+    h += '<label>اسم أو رقم حساب بنكك الذي حوّلت منه</label><input type="text" id="tp-sender" maxlength="80" placeholder="مثال: محمد أحمد / 1234567">';
     h += '<label>صورة الإيصال (سكرين شوت)</label><input type="file" id="tp-file" accept="image/*" onchange="HZ.acct.preview()"><img id="tp-prev" class="thumb" alt="" style="display:none">';
-    h += '<p class="note">⏱ تتم معالجة طلبات الشحن خلال 24 ساعة كحد أقصى. اشحن قبل السحب بوقت كافٍ.</p>';
+    h += '<p class="note">⏱ تتم معالجة طلبات الشحن خلال 24 ساعة كحد أقصى. اشحن قبل السحب بوقت كافٍ.<br>ملاحظة: رقم العملية والصورة لا يُقبلان أكثر من مرة، وكل طلب يُطابَق مع الحساب البنكي قبل إضافة الرصيد.</p>';
     h += '<div class="msg" id="tp-msg"></div><button class="btn" id="tp-btn" onclick="HZ.acct.topup()">إرسال طلب الشحن</button></div>';
     h += '<div class="card"><h2>طلبات الشحن</h2><div class="list" id="tp-list"><span class="mut">...</span></div></div>';
 
@@ -99,11 +111,10 @@
     h += '<div id="wd-s2" style="display:none"><label>الرمز الذي وصل إلى ' + esc(HZ.user.email) + '</label><input type="tel" id="wd-code" inputmode="numeric" maxlength="10" dir="ltr"><button class="btn" id="wd-go" style="margin-top:10px" onclick="HZ.acct.wdConfirm()">تأكيد وإرسال طلب السحب</button></div></div>';
     h += '<div class="card"><h2>طلبات السحب</h2><div class="list" id="wd-list"><span class="mut">...</span></div></div>';
 
-    h += '<div class="card"><h2>تذاكري</h2><div class="list" id="tk-list"><span class="mut">...</span></div></div>';
     h += '<div class="card"><h2>كشف الحساب</h2><div class="list" id="lg-list"><span class="mut">...</span></div></div>';
 
     h += '<div class="card"><h2>إعدادات</h2><label>الاسم</label><input type="text" id="st-name" maxlength="40" value="' + esc(p.name || '') + '">';
-    h += '<label>رقم الهاتف</label><input type="tel" id="st-phone" value="' + esc(p.phone || '') + '">';
+    h += '<label>رقم الهاتف (اختياري)</label><input type="tel" id="st-phone" value="' + esc(p.phone || '') + '">';
     h += '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="st-show" style="width:auto"' + (p.show_name ? ' checked' : '') + '> أظهر اسمي في قائمة الفائزين إذا فزت</label>';
     h += '<div class="msg" id="st-msg"></div><button class="btn sec" onclick="HZ.acct.saveProfile()">حفظ</button></div>';
     h += '<div class="card"><button class="btn sec" onclick="HZ.acct.logout()">تسجيل الخروج</button></div>';
@@ -111,7 +122,8 @@
   }
 
   A.destChange = function () {
-    var r = document.querySelector('input[name=tpm]:checked'), d = $('tp-dest'); if (!r || !d) return;
+    var r = document.querySelector('input[name=tpm]:checked'), d = $('tp-dest'); if (!d) return;
+    if (!r) { d.innerHTML = '<span class="mut">لا توجد طريقة دفع متاحة حالياً.</span>'; return; }
     var o = r.value === 'fawry' ? HZ.cfg.FAWRY : HZ.cfg.BANKAK;
     d.innerHTML = '<span>حوّل المبلغ إلى:<br><b dir="ltr">' + esc(o.account) + '</b><br><span class="mut">' + esc(o.name) + '</span></span>';
   };
@@ -140,22 +152,32 @@
       img.src = u;
     });
   }
+  // بصمة الملف الأصلي، لكشف استخدام نفس الصورة في حسابات متعددة
+  async function fileHash(file) {
+    try {
+      var d = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+      return Array.prototype.map.call(d, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    } catch (e) { return null; }
+  }
 
   A.topup = async function () {
     var amt = parseInt(($('tp-amt').value || '').replace(/[^\d]/g, ''), 10),
-        method = document.querySelector('input[name=tpm]:checked').value,
-        ref = $('tp-ref').value.trim(), f = $('tp-file').files[0], btn = $('tp-btn');
-    if (!amt || amt < 1000) return msg('tp-msg', 'أقل مبلغ للشحن 1,000 ج.س');
-    if (ref.length < 4) return msg('tp-msg', 'أدخل رقم العملية');
+        mEl = document.querySelector('input[name=tpm]:checked'),
+        ref = $('tp-ref').value.trim(), sender = $('tp-sender').value.trim(), f = $('tp-file').files[0], btn = $('tp-btn'),
+        minT = inf('min_topup', 10000), maxT = inf('max_topup', 100000);
+    if (!mEl) return msg('tp-msg', 'اختر طريقة الدفع');
+    if (!amt || amt < minT || amt > maxT) return msg('tp-msg', 'المبلغ من ' + nf(minT) + ' إلى ' + nf(maxT) + ' ج.س');
+    if (ref.replace(/[^A-Za-z0-9]/g, '').length < 4) return msg('tp-msg', 'أدخل رقم العملية');
+    if (sender.length < 3) return msg('tp-msg', 'أدخل اسم أو رقم حساب بنكك الذي حوّلت منه');
     if (!f) return msg('tp-msg', 'أرفق صورة الإيصال');
     btn.disabled = true; A.busy = true; msg('tp-msg', 'جارٍ الإرسال...');
     try {
-      var blob = await compress(f), path = HZ.user.id + '/' + Date.now() + '.jpg';
+      var hash = await fileHash(f), blob = await compress(f), path = HZ.user.id + '/' + Date.now() + '.jpg';
       var up = await HZ.sb.storage.from('receipts').upload(path, blob, { contentType: 'image/jpeg' });
       if (up.error) throw up.error;
-      await HZ.rpc('request_topup', { p_amount: amt, p_method: method, p_ref: ref, p_path: path });
+      await HZ.rpc('request_topup', { p_amount: amt, p_method: mEl.value, p_ref: ref, p_path: path, p_hash: hash, p_sender: sender });
       HZ.toast('تم إرسال الطلب، تتم المعالجة خلال 24 ساعة');
-      $('tp-ref').value = ''; $('tp-file').value = ''; $('tp-prev').style.display = 'none'; msg('tp-msg', '');
+      $('tp-ref').value = ''; $('tp-sender').value = ''; $('tp-file').value = ''; $('tp-prev').style.display = 'none'; msg('tp-msg', '');
       A.load();
     } catch (e) { msg('tp-msg', HZ.errMsg(e)); }
     finally { btn.disabled = false; A.busy = false; }
@@ -163,7 +185,7 @@
 
   A.wdCode = async function () {
     var amt = parseInt(($('wd-amt').value || '').replace(/[^\d]/g, ''), 10), acc = $('wd-acc').value.trim(), nm = $('wd-name').value.trim(),
-        minW = (HZ.info && HZ.info.min_withdraw) || 5000;
+        minW = inf('min_withdraw', 50000);
     if (!amt || amt < minW) return msg('wd-msg', 'الحد الأدنى للسحب ' + nf(minW) + ' ج.س');
     if (amt > HZ.balance) return msg('wd-msg', 'رصيدك لا يكفي');
     if (!/^\d{4,20}$/.test(acc)) return msg('wd-msg', 'رقم حساب بنكك غير صحيح');
@@ -194,8 +216,9 @@
   };
 
   A.saveProfile = async function () {
-    var name = $('st-name').value.trim(), phone = $('st-phone').value.trim(), show = $('st-show').checked;
+    var name = $('st-name').value.trim(), phone = $('st-phone').value.trim().replace(/[\s-]/g, ''), show = $('st-show').checked;
     if (name.length < 2) return msg('st-msg', 'أدخل اسمك');
+    if (phone && !/^\+?\d{8,15}$/.test(phone)) return msg('st-msg', 'رقم الهاتف غير صحيح (أو اتركه فارغاً)');
     var r = await HZ.sb.from('profiles').update({ name: name, phone: phone || null, show_name: show }).eq('id', HZ.user.id);
     if (r.error) return msg('st-msg', HZ.errMsg(r.error));
     HZ.toast('تم الحفظ'); HZ.refresh();
@@ -207,25 +230,50 @@
     var q = await Promise.all([
       S.from('topups').select('*').eq('user_id', uid).order('id', { ascending: false }).limit(10),
       S.from('withdrawals').select('*').eq('user_id', uid).order('id', { ascending: false }).limit(10),
-      S.from('tickets').select('id,numbers,matches,prize,draw_id,draws(draw_time,status,numbers)').eq('user_id', uid).order('id', { ascending: false }).limit(30),
-      S.from('ledger').select('*').eq('user_id', uid).order('id', { ascending: false }).limit(15)
+      S.from('ledger').select('*').eq('user_id', uid).order('id', { ascending: false }).limit(20)
     ]);
     function put(id, html) { var e = $(id); if (e) e.innerHTML = html; }
     var none = '<span class="mut">لا يوجد.</span>';
     put('tp-list', (q[0].data || []).map(function (t) {
-      return '<div class="item"><span>' + nf(t.amount) + ' ج.س — ' + (t.method === 'fawry' ? 'فوري' : 'بنكك') + '<br><span class="mut">' + HZ.date(t.created_at) + '</span></span><span class="tag ' + t.status + '">' + ST[t.status] + '</span></div>';
+      return '<div class="item"><span>' + nf(t.amount) + ' ج.س — ' + (t.method === 'fawry' ? 'فوري' : 'بنكك') + '<br><span class="mut">' + HZ.date(t.created_at) + '</span>' +
+        (t.status === 'rejected' && t.admin_note ? '<br><span class="neg">السبب: ' + esc(t.admin_note) + '</span>' : '') + '</span><span class="tag ' + t.status + '">' + ST[t.status] + '</span></div>';
     }).join('') || none);
     put('wd-list', (q[1].data || []).map(function (w) {
-      return '<div class="item"><span>' + nf(w.amount) + ' ج.س → ' + esc(w.bank_account) + '<br><span class="mut">' + HZ.date(w.created_at) + (w.pay_ref ? ' — عملية ' + esc(w.pay_ref) : '') + '</span></span><span class="tag ' + w.status + '">' + ST[w.status] + '</span></div>';
+      return '<div class="item"><span>' + nf(w.amount) + ' ج.س → ' + esc(w.bank_account) + '<br><span class="mut">' + HZ.date(w.created_at) + (w.pay_ref ? ' — عملية ' + esc(w.pay_ref) : '') + '</span>' +
+        (w.status === 'rejected' && w.admin_note ? '<br><span class="neg">السبب: ' + esc(w.admin_note) + '</span>' : '') + '</span><span class="tag ' + w.status + '">' + ST[w.status] + '</span></div>';
     }).join('') || none);
-    put('tk-list', (q[2].data || []).map(function (t) {
-      var dn = t.draws && t.draws.status === 'done' ? t.draws.numbers : null;
-      var balls = t.numbers.map(function (n) { return '<i class="' + (dn && dn.indexOf(n) > -1 ? 'mh' : 'mb') + '">' + n + '</i>'; }).join('');
-      var st = dn ? (t.prize > 0 ? '<span class="tag">ربحت ' + nf(t.prize) + ' ج.س</span>' : '<span class="mut">طابقت ' + t.matches + '</span>') : '<span class="mut">بانتظار السحب</span>';
-      return '<div class="item col"><span class="bl">' + balls + '</span><span class="between"><span class="mut">' + (t.draws ? HZ.date(t.draws.draw_time) : '') + '</span>' + st + '</span></div>';
+    put('lg-list', (q[2].data || []).map(function (l) {
+      return '<div class="item"><span>' + (KIND[l.kind] || l.kind) + (l.note ? ' — ' + esc(l.note) : '') + '<br><span class="mut">' + HZ.date(l.created_at) + '</span></span><b dir="ltr" class="' + (l.amount < 0 ? 'neg' : 'pos') + '">' + (l.amount > 0 ? '+' : '') + nf(l.amount) + '</b></div>';
     }).join('') || none);
-    put('lg-list', (q[3].data || []).map(function (l) {
-      return '<div class="item"><span>' + (KIND[l.kind] || l.kind) + '<br><span class="mut">' + HZ.date(l.created_at) + '</span></span><b dir="ltr" class="' + (l.amount < 0 ? 'neg' : 'pos') + '">' + (l.amount > 0 ? '+' : '') + nf(l.amount) + '</b></div>';
-    }).join('') || none);
+  };
+
+  // ---------- صفحة تذاكري ----------
+  A.renderTickets = async function () {
+    var box = $('tickets'); if (!box) return;
+    if (!HZ.configured) { box.innerHTML = '<div class="card"><h2>تذاكري</h2><p class="mut">الموقع قيد الإعداد.</p></div>'; return; }
+    if (!HZ.user) { box.innerHTML = '<div class="card"><h2>تذاكري</h2><p class="mut">سجّل دخولك لترى تذاكرك.</p><a class="btn" href="#acct">تسجيل / دخول</a></div>'; return; }
+    var r = await HZ.sb.from('tickets').select('id,numbers,matches,prize,draw_id,draws(draw_time,status,numbers)').eq('user_id', HZ.user.id).order('id', { ascending: false }).limit(200);
+    var T = r.data || [], groups = [], idx = {};
+    T.forEach(function (t) {
+      if (idx[t.draw_id] == null) { idx[t.draw_id] = groups.length; groups.push({ draw: t.draws || {}, id: t.draw_id, list: [] }); }
+      groups[idx[t.draw_id]].list.push(t);
+    });
+    var h = '<div class="card"><h2>تذاكري</h2><div class="mut">كل تذاكرك محفوظة هنا وتُطابَق تلقائياً بعد كل سحب.</div></div>';
+    if (!groups.length) h += '<div class="card"><p class="mut">لا توجد تذاكر بعد.</p><a class="btn" href="#buy">اشترِ تذكرتك الأولى</a></div>';
+    groups.forEach(function (g) {
+      var st = g.draw.status, dn = st === 'done' ? g.draw.numbers : null;
+      var title = st === 'open' ? 'السحب القادم' : st === 'cancelled' ? 'سحب ملغي' : 'سحب';
+      var won = g.list.reduce(function (s, t) { return s + (Number(t.prize) || 0); }, 0);
+      h += '<div class="card"><h2>' + title + ' <span class="tag">' + g.list.length + ' تذكرة</span></h2><div class="mut" style="margin-bottom:8px">' + (g.draw.draw_time ? HZ.date(g.draw.draw_time) : '') +
+        (st === 'cancelled' ? ' — أُعيد ثمن التذاكر إلى رصيدك' : '') + (won > 0 ? ' — ربحت ' + nf(won) + ' ج.س 🎉' : '') + '</div>';
+      if (dn) h += '<div class="bl" style="margin-bottom:8px">' + dn.map(function (n) { return '<i class="mb">' + n + '</i>'; }).join('') + '</div><div class="mut" style="margin-bottom:8px">↑ أرقام السحب</div>';
+      h += '<div class="list">' + g.list.map(function (t) {
+        var balls = t.numbers.map(function (n) { return '<i class="' + (dn && dn.indexOf(n) > -1 ? 'mh' : 'mb') + '">' + n + '</i>'; }).join('');
+        var s = st === 'open' ? '<span class="mut">بانتظار السحب</span>' : st === 'cancelled' ? '<span class="mut">ملغاة</span>' :
+          (t.prize > 0 ? '<span class="tag">ربحت ' + nf(t.prize) + ' ج.س</span>' : '<span class="mut">طابقت ' + (t.matches || 0) + '</span>');
+        return '<div class="item col"><span class="bl">' + balls + '</span><span class="between"><span class="mut">تذكرة #' + t.id + '</span>' + s + '</span></div>';
+      }).join('') + '</div></div>';
+    });
+    box.innerHTML = h;
   };
 })();

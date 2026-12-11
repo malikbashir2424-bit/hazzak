@@ -1,7 +1,7 @@
 // التنقل والصفحة الرئيسية وشراء التذاكر
 (function () {
   var HZ = window.HZ, $ = HZ.$, esc = HZ.esc, nf = HZ.nf;
-  var P = HZ.app = {}, sel = [], skew = 0, buying = false, ROUTES = ['home', 'buy', 'draw', 'acct', 'admin', 'win', 'rules'];
+  var P = HZ.app = {}, sel = [], skew = 0, buying = false, ROUTES = ['home', 'buy', 'tickets', 'draw', 'acct', 'admin', 'win', 'rules'];
   HZ.liveFor = {};
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -17,10 +17,23 @@
     [].forEach.call(document.querySelectorAll('#nav a'), function (a) { a.className = a.getAttribute('href') === '#' + h ? 'on' : ''; });
     window.scrollTo(0, 0);
     if (h === 'acct') HZ.acct.render();
+    if (h === 'tickets') HZ.acct.renderTickets();
     if (h === 'admin') HZ.admin.render();
     if (h === 'draw') HZ.draw.onShow();
     if (h === 'buy') renderBuy();
     if (h === 'win') P.loadPublic();
+  }
+
+  // ---------- أرقام القواعد من إعدادات الخادم ----------
+  function fillRules(i) {
+    [].forEach.call(document.querySelectorAll('[data-k]'), function (el) {
+      var v = i[el.getAttribute('data-k')]; if (v != null) el.textContent = nf(v);
+    });
+  }
+  function paintMine() {
+    var n = HZ.myTickets || 0, b = $('tkbadge');
+    if (b) { b.textContent = n; b.style.display = n > 0 ? 'inline-block' : 'none'; }
+    var m = $('myhome'); if (m) { m.style.display = n > 0 ? 'flex' : 'none'; $('myhome-n').textContent = n; }
   }
 
   // ---------- معلومات السحب الحالي والعدّاد ----------
@@ -31,9 +44,11 @@
       HZ.info = i; skew = new Date(i.now).getTime() - Date.now();
       var j = HZ.nf(i.jackpot);
       $('jbig').textContent = j + ' ج.س'; $('jtop').textContent = 'الجائزة: ' + j;
-      $('np').textContent = nf(i.participants || 0); $('nt').textContent = nf(i.tickets || 0);
+      $('np').textContent = nf(i.participants || 0); $('np2').textContent = nf(i.participants || 0); $('nt').textContent = nf(i.tickets || 0);
       if (i.ticket_price) $('pr').textContent = nf(i.ticket_price);
       $('cdwhen').textContent = i.open ? HZ.date(i.draw_time) : '';
+      $('pausebar').style.display = i.paused ? 'block' : 'none';
+      fillRules(i);
       if (location.hash === '#draw') HZ.draw.onShow();
       renderBuy();
     } catch (e) { console.error(e); }
@@ -41,9 +56,10 @@
 
   function tick() {
     var i = HZ.info, set = function (a, b, c, d) { $('d').textContent = a; $('h').textContent = pad(b); $('m').textContent = pad(c); $('s').textContent = pad(d); };
-    if (!i || !i.open) { set(0, 0, 0, 0); $('cdlabel').textContent = HZ.configured ? 'لا يوجد سحب مفتوح حالياً' : 'السحب القادم يبدأ بعد'; return; }
+    if (!i || !i.open) { set(0, 0, 0, 0); $('cdlabel').textContent = i && i.paused ? 'السحب متوقف مؤقتاً' : HZ.configured ? 'لا يوجد سحب مفتوح حالياً' : 'السحب القادم يبدأ بعد'; return; }
     var now = Date.now() + skew, rem = new Date(i.draw_time) - now, closeRem = new Date(i.close_time) - now, t = Math.max(0, Math.floor(rem / 1000));
     set(Math.floor(t / 86400), Math.floor(t % 86400 / 3600), Math.floor(t % 3600 / 60), t % 60);
+    if (i.paused) { $('cdlabel').textContent = 'السحب متوقف مؤقتاً'; return; }
     $('cdlabel').textContent = rem <= 0 ? 'السحب يبدأ الآن...' : closeRem <= 0 ? 'أُغلقت المبيعات، السحب يبدأ بعد' : 'السحب القادم يبدأ بعد';
     if (rem <= 0 && !HZ.liveFor[i.draw_id]) {   // حان وقت السحب: نعرضه مباشرة للجميع
       HZ.liveFor[i.draw_id] = true;
@@ -57,10 +73,10 @@
     if (!HZ.configured) return;
     try {
       var r = await Promise.all([
-        HZ.rpc('public_winners'), HZ.rpc('public_participants'),
+        HZ.rpc('public_winners'),
         HZ.sb.from('draws').select('*').eq('status', 'done').order('draw_time', { ascending: false }).limit(10)
       ]);
-      var W = r[0] || [], PL = r[1] || [], H = r[2].data || [];
+      var W = r[0] || [], H = r[1].data || [];
       if (H[0]) HZ.draw.lastDraw = H[0];
 
       $('tk').innerHTML = W.length ? W.concat(W).map(function (w) {
@@ -70,11 +86,6 @@
       $('wl').innerHTML = W.map(function (w) {
         return '<div class="item"><span>' + esc(w.name || 'فائز مجهول') + ' <span class="mut">(' + w.matches + ' أرقام)</span><br><span class="mut">' + HZ.date(w.draw_time) + '</span></span><b>' + nf(w.prize) + ' ج.س</b></div>';
       }).join('') || '<span class="mut">لا فائزين بعد.</span>';
-
-      $('np2').textContent = PL.length;
-      $('pl').innerHTML = PL.map(function (p) {
-        return '<div class="item"><span>' + esc(p.name) + '</span><span class="mut">' + p.tickets + ' تذكرة</span></div>';
-      }).join('') || '<span class="mut">لا مشاركين بعد.</span>';
 
       if (H[0]) {
         $('lastres').innerHTML = ballsHtml(sorted(H[0].numbers));
@@ -105,29 +116,31 @@
   $('rnd').onclick = function () { sel = rand7(); paint(); };
   paint();
 
-  function salesClosed() { var i = HZ.info; return !i || !i.open || (new Date(i.close_time) - (Date.now() + skew)) <= 0; }
+  function salesClosed() { var i = HZ.info; return !i || !i.open || i.paused || (new Date(i.close_time) - (Date.now() + skew)) <= 0; }
 
+  var lastMsg = { t: '', good: false, link: false };
+  var LINK = ' <a href="#tickets" class="lnk">🧾 عرض تذاكري ←</a>';
   function renderBuy() {
     var b = $('bcard'); if (!b) return;
     if (!HZ.configured) { b.innerHTML = '<h2>الشراء</h2><p class="mut">الموقع قيد الإعداد.</p>'; return; }
     if (!HZ.user) { b.innerHTML = '<h2>سجّل دخولك لتشتري</h2><p class="mut">حسابك يحفظ تذاكرك ويطابقها تلقائياً بعد السحب.</p><a class="btn" href="#acct">تسجيل / دخول</a>'; return; }
-    var price = (HZ.info && HZ.info.ticket_price) || 1000, closed = salesClosed();
+    var price = (HZ.info && HZ.info.ticket_price) || 10000, closed = salesClosed(), paused = HZ.info && HZ.info.paused;
     b.innerHTML = '<h2>الدفع من رصيدك</h2><div class="item"><span>رصيدك</span><b>' + nf(HZ.balance) + ' ج.س</b></div>' +
       '<div class="item" style="margin-top:8px"><span>سعر التذكرة</span><b>' + nf(price) + ' ج.س</b></div>' +
-      (closed ? '<p class="note">المبيعات مغلقة لهذا السحب. ستُفتح بعد السحب مباشرة.</p>' : '') +
-      '<div class="msg' + (lastMsg.good ? ' good' : '') + '" id="bm">' + esc(lastMsg.t) + '</div>' +
+      (HZ.myTickets ? '<a class="item mytk" style="margin-top:8px" href="#tickets"><span>🧾 تذاكري في السحب القادم</span><b>' + HZ.myTickets + ' ←</b></a>' : '') +
+      (closed ? '<p class="note">' + (paused ? 'المبيعات متوقفة مؤقتاً.' : 'المبيعات مغلقة لهذا السحب. ستُفتح بعد السحب مباشرة.') + '</p>' : '') +
+      '<div class="msg' + (lastMsg.good ? ' good' : '') + '" id="bm">' + esc(lastMsg.t) + (lastMsg.link ? LINK : '') + '</div>' +
       '<button class="btn" style="margin-top:10px" ' + (closed ? 'disabled' : '') + ' onclick="HZ.app.buy()">اشترِ التذكرة المختارة</button>' +
       '<div class="row2"><input type="tel" id="rq" value="3" inputmode="numeric" style="width:70px"><button class="btn sec" ' + (closed ? 'disabled' : '') + ' onclick="HZ.app.buyRandom()">اشترِ تذاكر عشوائية</button></div>' +
       (HZ.balance < price ? '<p class="mut">رصيدك لا يكفي. <a href="#acct">اشحن حسابك</a></p>' : '');
   }
-  var lastMsg = { t: '', good: false };
-  function bm(t, good) { lastMsg = { t: t, good: !!good }; var e = $('bm'); if (e) { e.textContent = t; e.className = 'msg' + (good ? ' good' : ''); } }
+  function bm(t, good, link) { lastMsg = { t: t, good: !!good, link: !!link }; var e = $('bm'); if (e) { e.innerHTML = esc(t) + (link ? LINK : ''); e.className = 'msg' + (good ? ' good' : ''); } }
 
   async function buyOne(nums) { return HZ.rpc('buy_ticket', { p_numbers: nums }); }
   P.buy = async function () {
     if (buying) return; if (sel.length !== 7) return bm('اختر 7 أرقام أولاً');
     buying = true;
-    try { var r = await buyOne(sel); bm('✅ تم شراء التذكرة: ' + sorted(sel).join(' - ') + '. رصيدك ' + nf(r.balance) + ' ج.س', true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
+    try { var r = await buyOne(sel); bm('✅ تم شراء التذكرة: ' + sorted(sel).join(' - ') + '. رصيدك ' + nf(r.balance) + ' ج.س', true, true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
     catch (e) { bm(HZ.errMsg(e)); } finally { buying = false; }
   };
   P.buyRandom = async function () {
@@ -135,13 +148,14 @@
     var n = Math.max(1, Math.min(20, parseInt($('rq').value, 10) || 1)), done = 0, err = null; buying = true;
     try { for (var i = 0; i < n; i++) { await buyOne(rand7()); done++; } } catch (e) { err = e; }
     buying = false; await HZ.refresh(); P.loadInfo();
-    bm((done ? '✅ تم شراء ' + done + ' تذكرة عشوائية. ' : '') + (err ? HZ.errMsg(err) : ''), !err);
+    bm((done ? '✅ تم شراء ' + done + ' تذكرة عشوائية. ' : '') + (err ? HZ.errMsg(err) : ''), !err, done > 0);
   };
 
   // ---------- التشغيل ----------
   HZ.onAuth(function () {
     $('adminlink').style.display = HZ.profile && HZ.profile.is_admin ? 'inline' : 'none';
     if (HZ.recovery && location.hash !== '#acct') location.hash = '#acct';
+    paintMine();
     renderBuy();
   });
   $('contact').textContent = 'واتساب: ' + HZ.cfg.WHATSAPP + ' — بريد: ' + HZ.cfg.CONTACT_EMAIL;

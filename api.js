@@ -1,7 +1,7 @@
 // الاتصال بقاعدة البيانات وأدوات مشتركة
 (function () {
   var C = window.HZ_CONFIG || {};
-  var HZ = window.HZ = { cfg: C, user: null, profile: null, balance: 0, info: null, listeners: [] };
+  var HZ = window.HZ = { cfg: C, user: null, profile: null, balance: 0, myTickets: 0, info: null, listeners: [] };
 
   HZ.configured = /^https:\/\//.test(C.SUPABASE_URL || '') && (C.SUPABASE_ANON_KEY || '').length > 40 && !!window.supabase;
   HZ.sb = HZ.configured ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
@@ -40,7 +40,17 @@
     email_not_verified: 'أكّد بريدك بالرمز أولاً',
     forbidden: 'غير مصرح',
     not_found: 'الطلب غير موجود',
-    already_reviewed: 'تمت مراجعة هذا الطلب من قبل'
+    already_reviewed: 'تمت مراجعة هذا الطلب من قبل',
+    sales_paused: 'المبيعات متوقفة مؤقتاً',
+    account_blocked: 'حسابك موقوف، تواصل مع الدعم',
+    duplicate_receipt: 'هذه الصورة مستخدمة في طلب آخر',
+    method_disabled: 'طريقة الدفع هذه غير متاحة حالياً',
+    invalid_sender: 'أدخل اسم أو رقم حساب بنكك الذي حوّلت منه',
+    note_required: 'اكتب السبب (3 أحرف على الأقل)',
+    invalid_setting: 'إعداد غير معروف',
+    invalid_value: 'القيمة غير مقبولة',
+    invalid_target: 'لا يمكن تنفيذ هذا على حسابك أنت',
+    no_open_draw: 'لا يوجد سحب مفتوح'
   };
   HZ.errMsg = function (e) {
     var m = (e && e.message) || String(e || '');
@@ -71,7 +81,8 @@
         var p = await HZ.sb.from('profiles').select('*').eq('id', HZ.user.id).maybeSingle();
         HZ.profile = p.data || null;
         try { HZ.balance = Number(await HZ.rpc('my_balance')); } catch (e) { HZ.balance = 0; }
-      } else { HZ.profile = null; HZ.balance = 0; }
+        try { HZ.myTickets = Number(await HZ.rpc('my_ticket_count')) || 0; } catch (e) { HZ.myTickets = 0; }
+      } else { HZ.profile = null; HZ.balance = 0; HZ.myTickets = 0; }
     } catch (e) { console.error(e); }
     HZ.listeners.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
   };

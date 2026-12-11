@@ -11,6 +11,7 @@
 <header><div class="logo">حظّ<span>ك</span></div><div class="pill" id="jtop">الجائزة: ...</div></header>
 <main>
 <div id="cfgwarn" class="demo" style="display:none">الموقع قيد الإعداد: لم يُربط بقاعدة البيانات بعد.</div>
+<div id="pausebar" class="pausebar" style="display:none">⏸ السحب متوقف مؤقتاً، والمبيعات موقوفة. سنعلن العودة هنا.</div>
 
 <section id="home" class="on">
  <div class="card hero">
@@ -21,14 +22,16 @@
   <div class="big" id="jbig">0 ج.س</div>
   <div style="margin-top:14px"><a class="btn" href="#buy">اشترِ تذكرتك الآن</a></div>
  </div>
- <div class="card stats"><div><b id="np">0</b><span class="mut">مشارك</span></div><div><b id="nt">0</b><span class="mut">تذكرة</span></div><div><b id="pr">1,000</b><span class="mut">سعر التذكرة ج.س</span></div></div>
+ <a class="card mytk" id="myhome" href="#tickets" style="display:none"><span>🧾 عندك <b id="myhome-n">0</b> تذكرة في السحب القادم</span><span class="tag">تذاكري ←</span></a>
+ <div class="card stats"><div><b id="np">0</b><span class="mut">مشارك</span></div><div><b id="nt">0</b><span class="mut">تذكرة</span></div><div><b id="pr">10,000</b><span class="mut">سعر التذكرة ج.س</span></div></div>
  <div class="card"><h2>🔥 آخر الفائزين</h2><div class="tick"><div id="tk">لا فائزين بعد، كن أول فائز!</div></div></div>
  <div class="card"><h2>نتائج آخر سحب</h2><div class="balls" id="lastres" style="margin:8px 0"></div><div class="mut" style="text-align:center" id="lastinfo">لم يُجرَ أي سحب بعد.</div></div>
- <div class="card"><h2>المشاركون في السحب القادم <span class="tag" id="np2">0</span></h2><div class="list" id="pl"><span class="mut">لا مشاركين بعد.</span></div></div>
+ <div class="card between"><h2 style="margin:0">المشاركون في السحب القادم</h2><span class="tag big2" id="np2">0</span></div>
  <div class="card"><h2>كيف تشارك؟</h2><div class="steps">
-  <div><i>1</i><div><h3>أنشئ حسابك واشحن رصيدك</h3><span class="mut">بنكك أو فوري مع صورة الإيصال.</span></div></div>
+  <div><i>1</i><div><h3>أنشئ حسابك واشحن رصيدك</h3><span class="mut">بنكك مع صورة الإيصال (فوري وفيزا قريباً).</span></div></div>
   <div><i>2</i><div><h3>اختر 7 أرقام</h3><span class="mut">من 1 إلى 49، أو دع الموقع يختار لك.</span></div></div>
-  <div><i>3</i><div><h3>شاهد السحب مباشرة</h3><span class="mut">الأرقام تظهر واحداً تلو الآخر أمام الجميع، والجوائز تُضاف لرصيدك تلقائياً.</span></div></div></div></div>
+  <div><i>3</i><div><h3>شاهد السحب مباشرة</h3><span class="mut">الأرقام تظهر واحداً تلو الآخر أمام الجميع، والجوائز تُضاف لرصيدك تلقائياً.</span></div></div></div>
+  <p style="text-align:center;margin:12px 0 0"><a href="#rules" class="lnk">القواعد والأسئلة الشائعة</a></p></div>
 </section>
 
 <section id="buy">
@@ -39,6 +42,8 @@
  <div class="card" id="bcard"></div>
 </section>
 
+<section id="tickets"></section>
+
 <section id="draw">
  <div class="card" style="text-align:center"><h2>السحب المباشر</h2>
   <div class="mut" id="dst">السحب يبدأ تلقائياً عند انتهاء العدّ التنازلي</div>
@@ -46,7 +51,7 @@
   <button class="btn" id="sim">أعد مشاهدة آخر سحب ▶</button>
   <p style="text-align:center;margin:8px 0 0"><button class="lnk" id="mute">🔊 الصوت يعمل</button></p></div>
  <div class="card" id="mysum" style="display:none"></div>
- <div class="card"><h2>الجوائز</h2><table><tr><th>المطابقة</th><th>من صندوق الجوائز</th></tr><tr><td>7 أرقام (الجاكبوت)</td><td>25% + المرحَّل</td></tr><tr><td>6 أرقام</td><td>15%</td></tr><tr><td>5 أرقام</td><td>15%</td></tr><tr><td>4 أرقام</td><td>15%</td></tr><tr><td>3 أرقام</td><td>30%</td></tr></table>
+ <div class="card"><h2>الجوائز</h2><table><tr><th>المطابقة</th><th>من صندوق الجوائز</th></tr><tr><td>7 أرقام (الجاكبوت)</td><td><span data-k="share1">25</span>% + المرحَّل</td></tr><tr><td>6 أرقام</td><td><span data-k="share2">15</span>%</td></tr><tr><td>5 أرقام</td><td><span data-k="share3">15</span>%</td></tr><tr><td>4 أرقام</td><td><span data-k="share4">15</span>%</td></tr><tr><td>3 أرقام</td><td><span data-k="share5">30</span>%</td></tr></table>
   <div class="mut" style="margin-top:8px">تُقسَّم حصة كل فئة بالتساوي بين فائزيها. فئة بلا فائز تُرحَّل لنفس الفئة في السحب التالي.</div></div>
  <div class="card"><h2>🔒 تحقق من نزاهة السحب</h2>
   <div class="mut">قبل كل سحب نعلن بصمة (SHA-256) لرقم سري. بعد السحب نكشف الرقم السري، وأي شخص يقدر يتأكد إن الأرقام خرجت منه ولم تتغير.</div>
@@ -66,31 +71,33 @@
 <section id="rules">
  <div class="card"><h2>القواعد والشفافية</h2>
   <div class="list">
-   <div class="item"><span>التذكرة 1,000 جنيه، وتحمل 7 أرقام مختلفة من 1 إلى 49.</span></div>
+   <div class="item"><span>سعر التذكرة <b data-k="ticket_price">10,000</b> جنيه، وتحمل 7 أرقام مختلفة من 1 إلى 49.</span></div>
    <div class="item"><span>السحب أسبوعي كل جمعة 9:00 مساءً بتوقيت السودان، ويُعرض مباشرة على الموقع رقماً بعد رقم.</span></div>
-   <div class="item"><span>تُغلق المبيعات قبل السحب بساعة واحدة.</span></div>
-   <div class="item"><span>الحد الأقصى 50 تذكرة لكل حساب في السحب الواحد.</span></div>
-   <div class="item"><span>70% من المبيعات تذهب لصندوق الجوائز، والباقي للتشغيل.</span></div>
-   <div class="item"><span>7 أرقام: 25% من الصندوق (الجاكبوت). 6 أرقام: 15%. 5 أرقام: 15%. 4 أرقام: 15%. 3 أرقام: 30%.</span></div>
+   <div class="item"><span>تُغلق المبيعات قبل السحب بـ <b data-k="close_minutes">60</b> دقيقة.</span></div>
+   <div class="item"><span>الحد الأقصى <b data-k="max_tickets">50</b> تذكرة لكل حساب في السحب الواحد.</span></div>
+   <div class="item"><span><b data-k="payout_pct">70</b>% من المبيعات تذهب لصندوق الجوائز، والباقي للتشغيل.</span></div>
+   <div class="item"><span>7 أرقام: <b data-k="share1">25</b>% من الصندوق (الجاكبوت). 6 أرقام: <b data-k="share2">15</b>%. 5 أرقام: <b data-k="share3">15</b>%. 4 أرقام: <b data-k="share4">15</b>%. 3 أرقام: <b data-k="share5">30</b>%.</span></div>
    <div class="item"><span>حصة كل فئة تُقسَّم بالتساوي بين فائزيها، والفئة التي لا فائز فيها تُرحَّل لنفس الفئة في السحب التالي.</span></div>
-   <div class="item"><span>سقف الجاكبوت 50 مليون جنيه، وما زاد عنه يُضاف لفائزي فئة الـ 6 أرقام.</span></div>
+   <div class="item"><span>سقف الجاكبوت <b data-k="jackpot_cap">50,000,000</b> جنيه، وما زاد عنه يُضاف لفائزي فئة الـ 6 أرقام.</span></div>
    <div class="item"><span>الجائزة تُضاف تلقائياً لرصيدك في الموقع، وتستخدمه لشراء تذاكر أو تسحبه إلى حساب بنكك.</span></div>
-   <div class="item"><span>الشحن عبر بنكك أو فوري مع صورة الإيصال، وتتم معالجة طلبات الشحن خلال 24 ساعة كحد أقصى، فاشحن قبل السحب بوقت كافٍ.</span></div>
-   <div class="item"><span>السحب إلى حساب بنكك فقط، بحد أدنى 5,000 جنيه، بعد تأكيد بريدك الإلكتروني بالرمز.</span></div>
+   <div class="item"><span>الشحن عبر بنكك مع صورة الإيصال (فوري وفيزا قريباً)، من <b data-k="min_topup">10,000</b> إلى <b data-k="max_topup">100,000</b> جنيه للطلب الواحد. تتم معالجة طلبات الشحن خلال 24 ساعة كحد أقصى، فاشحن قبل السحب بوقت كافٍ.</span></div>
+   <div class="item"><span>السحب إلى حساب بنكك فقط، بحد أدنى <b data-k="min_withdraw">50,000</b> جنيه، بعد تأكيد بريدك الإلكتروني بالرمز.</span></div>
+   <div class="item"><span>رقم العملية وصورة الإيصال تُطابَق ولا يُقبل استخدامها أكثر من مرة، ويُراجَع كل طلب يدوياً قبل إضافة الرصيد.</span></div>
    <div class="item"><span>يظهر اسم الفائز بموافقته فقط (من إعدادات حسابك).</span></div>
    <div class="item"><span>للبالغين 18 سنة فأكثر فقط.</span></div>
   </div></div>
  <div class="card"><h2>أسئلة شائعة</h2>
   <details><summary>متى أستلم جائزتي؟</summary><p class="mut">فور انتهاء السحب تُضاف الجائزة إلى رصيدك تلقائياً. السحب من الرصيد إلى بنكك يُعالَج بعد المراجعة.</p></details>
   <details><summary>كيف أتأكد أن السحب عادل؟</summary><p class="mut">من صفحة «السحب» تقدر تتحقق بنفسك: البصمة معلنة قبل السحب، والرقم السري يُكشف بعده، والموقع يعيد حساب الأرقام لك.</p></details>
-  <details><summary>هل تُطابَق تذاكري تلقائياً؟</summary><p class="mut">نعم، كل تذاكرك محفوظة في حسابك وتُطابَق مباشرة بعد السحب.</p></details>
-  <details><summary>لماذا لم يصل رصيدي بعد الشحن؟</summary><p class="mut">الطلبات تُراجع يدوياً خلال 24 ساعة كحد أقصى. تأكد من رقم العملية وصورة الإيصال.</p></details></div>
+  <details><summary>هل تُطابَق تذاكري تلقائياً؟</summary><p class="mut">نعم، كل تذاكرك محفوظة في حسابك (صفحة «تذاكري») وتُطابَق مباشرة بعد السحب.</p></details>
+  <details><summary>لماذا لم يصل رصيدي بعد الشحن؟</summary><p class="mut">الطلبات تُراجع يدوياً خلال 24 ساعة كحد أقصى. تأكد من رقم العملية وصورة الإيصال.</p></details>
+  <details><summary>ماذا لو أُوقف السحب أو أُلغي؟</summary><p class="mut">قد نوقف السحب مؤقتاً لأي سبب فنّي، وتبقى تذاكرك محفوظة. إذا أُلغي سحب كامل يُعاد ثمن كل التذاكر إلى أرصدة أصحابها تلقائياً.</p></details></div>
  <div class="card"><h3>تواصل معنا</h3><span class="mut" id="contact">واتساب وبريد الدعم</span></div>
 </section>
 </main>
-<div style="text-align:center;font-size:12px;color:var(--mut);padding:0 16px 16px">للبالغين 18 سنة فأكثر فقط <span id="adminlink" style="display:none"> · <a href="#admin" style="color:inherit">الإدارة</a></span></div>
+<div style="text-align:center;font-size:12px;color:var(--mut);padding:0 16px 16px">للبالغين 18 سنة فأكثر فقط · <a href="#rules" style="color:inherit">القواعد والأسئلة</a><span id="adminlink" style="display:none"> · <a href="#admin" style="color:inherit">الإدارة</a></span></div>
 <div id="toast"></div>
-<nav id="nav"><a href="#home"><b>🏠</b>الرئيسية</a><a href="#buy"><b>🎟️</b>تذكرة</a><a href="#draw"><b>🎰</b>السحب</a><a href="#acct"><b>👤</b>حسابي</a><a href="#win"><b>🏆</b>الفائزون</a><a href="#rules"><b>📜</b>القواعد</a></nav>
+<nav id="nav"><a href="#home"><b>🏠</b>الرئيسية</a><a href="#buy"><b>🎟️</b>اشترِ</a><a href="#tickets"><b>🧾<i id="tkbadge" class="badge" style="display:none">0</i></b>تذاكري</a><a href="#draw"><b>🎰</b>السحب</a><a href="#win"><b>🏆</b>الفائزون</a><a href="#acct"><b>👤</b>حسابي</a></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="api.js"></script>

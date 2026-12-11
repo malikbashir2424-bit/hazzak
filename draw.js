@@ -234,6 +234,7 @@
       try {
         var r = await HZ.sb.from('draws').select('*').eq('id', drawId).maybeSingle();
         if (r.data && r.data.status === 'done') { clearInterval(poll); row = r.data; D.lastDraw = row; nums = row.numbers.slice(); }
+        if (r.data && r.data.status === 'cancelled') { clearInterval(poll); HZ.toast('تم إلغاء هذا السحب، وأُعيد ثمن التذاكر'); setTimeout(function () { location.hash = '#home'; location.reload(); }, 1500); }
       } catch (e) {}
       if (tries > 200) clearInterval(poll);
     }, 1200);
