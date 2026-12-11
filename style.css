@@ -36,7 +36,7 @@ h2{margin:0 0 10px;font-size:20px}h3{margin:0 0 6px;font-size:16px}
 .ball.e{opacity:.25}.ball.pop{animation:pop .5s}
 @keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
 label{display:block;font-weight:600;margin:10px 0 4px;font-size:14px}
-input[type=text],input[type=tel],input[type=password],select{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;font:inherit;background:var(--bg);color:var(--tx)}
+input[type=text],input[type=tel],input[type=password],input[type=email],input[type=file],select{width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;font:inherit;background:var(--bg);color:var(--tx)}
 .pay{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .pay label{margin:0;border:2px solid var(--bd);border-radius:12px;padding:10px;text-align:center;cursor:pointer}
 .pay input{display:none}.pay input:checked+span{color:var(--pri)}
@@ -58,3 +58,17 @@ nav a.on{color:var(--pri)}
 .tick div{display:inline-block;animation:mq 28s linear infinite}
 @keyframes mq{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
 .hist{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:99px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+.msg{min-height:20px;margin:8px 0;font-size:14px;color:#c0392b}.msg.good{color:var(--pri)}
+.note{background:rgba(212,160,23,.14);border:1px solid var(--acc);border-radius:10px;padding:8px 12px;font-size:13px;margin:10px 0}
+.thumb{max-width:100%;max-height:220px;border-radius:12px;margin-top:8px;border:1px solid var(--bd)}
+.item.col{flex-direction:column}.between{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.row2{display:flex;gap:8px;align-items:center;margin-top:10px}.row2 .btn{flex:1}
+.pay label.off{opacity:.45;cursor:not-allowed}
+.tag.pending{background:#f1c40f}.tag.approved,.tag.paid{background:var(--pri);color:#fff}.tag.rejected{background:#c0392b;color:#fff}
+.pos{color:var(--pri)}.neg{color:#c0392b}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=file]{padding:8px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace}

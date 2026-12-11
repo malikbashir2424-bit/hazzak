@@ -1,0 +1,85 @@
+// الاتصال بقاعدة البيانات وأدوات مشتركة
+(function () {
+  var C = window.HZ_CONFIG || {};
+  var HZ = window.HZ = { cfg: C, user: null, profile: null, balance: 0, info: null, listeners: [] };
+
+  HZ.configured = /^https:\/\//.test(C.SUPABASE_URL || '') && (C.SUPABASE_ANON_KEY || '').length > 40 && !!window.supabase;
+  HZ.sb = HZ.configured ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
+
+  HZ.$ = function (id) { return document.getElementById(id); };
+  HZ.nf = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+  HZ.esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  HZ.date = function (s) {
+    try { return new Date(s).toLocaleString('en-GB', { timeZone: 'Africa/Khartoum', dateStyle: 'medium', timeStyle: 'short' }); }
+    catch (e) { return String(s); }
+  };
+  HZ.toast = function (m) {
+    var t = HZ.$('toast'); if (!t) return;
+    t.textContent = m; t.className = 'on';
+    clearTimeout(HZ._tt); HZ._tt = setTimeout(function () { t.className = ''; }, 3000);
+  };
+
+  var ERR = {
+    not_authenticated: 'سجّل دخولك أولاً',
+    invalid_numbers: 'اختر 7 أرقام مختلفة من 1 إلى 49',
+    sales_closed: 'تم إغلاق المبيعات لهذا السحب',
+    insufficient_balance: 'رصيدك لا يكفي، اشحن حسابك',
+    ticket_limit: 'وصلت الحد الأقصى للتذاكر في هذا السحب',
+    duplicate_ref: 'رقم العملية مستخدم من قبل',
+    too_many_pending: 'لديك طلبات شحن كثيرة قيد المراجعة، انتظر معالجتها',
+    invalid_amount: 'المبلغ غير صحيح',
+    invalid_method: 'طريقة الدفع غير صحيحة',
+    invalid_ref: 'رقم العملية غير صحيح',
+    invalid_receipt: 'تعذّر قبول صورة الإيصال',
+    below_min_withdraw: 'المبلغ أقل من الحد الأدنى للسحب',
+    invalid_account: 'رقم الحساب أو الاسم غير صحيح',
+    email_not_verified: 'أكّد بريدك بالرمز أولاً',
+    forbidden: 'غير مصرح',
+    not_found: 'الطلب غير موجود',
+    already_reviewed: 'تمت مراجعة هذا الطلب من قبل'
+  };
+  HZ.errMsg = function (e) {
+    var m = (e && e.message) || String(e || '');
+    if (ERR[m]) return ERR[m];
+    if (/Invalid login credentials/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة';
+    if (/already registered/i.test(m)) return 'هذا البريد مسجّل من قبل، سجّل دخولك';
+    if (/Email not confirmed/i.test(m)) return 'أكّد بريدك من الرابط الذي وصلك أولاً';
+    if (/expired or is invalid|Token has expired/i.test(m)) return 'الرمز غير صحيح أو منتهي';
+    if (/seconds/i.test(m)) return 'انتظر دقيقة قبل إعادة المحاولة';
+    if (/Password should be/i.test(m)) return 'كلمة المرور قصيرة (6 أحرف على الأقل)';
+    if (/valid email|invalid format/i.test(m)) return 'البريد الإلكتروني غير صحيح';
+    return 'حدث خطأ، حاول مرة أخرى';
+  };
+
+  HZ.rpc = async function (name, args) {
+    var r = await HZ.sb.rpc(name, args || {});
+    if (r.error) throw r.error;
+    return r.data;
+  };
+  HZ.onAuth = function (fn) { HZ.listeners.push(fn); };
+
+  HZ.refresh = async function () {
+    if (!HZ.configured) return;
+    try {
+      var s = await HZ.sb.auth.getSession();
+      HZ.user = s.data && s.data.session ? s.data.session.user : null;
+      if (HZ.user) {
+        var p = await HZ.sb.from('profiles').select('*').eq('id', HZ.user.id).maybeSingle();
+        HZ.profile = p.data || null;
+        try { HZ.balance = Number(await HZ.rpc('my_balance')); } catch (e) { HZ.balance = 0; }
+      } else { HZ.profile = null; HZ.balance = 0; }
+    } catch (e) { console.error(e); }
+    HZ.listeners.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+  };
+
+  if (HZ.configured) {
+    HZ.sb.auth.onAuthStateChange(function (ev) {
+      if (ev === 'PASSWORD_RECOVERY') HZ.recovery = true;
+      if (ev !== 'TOKEN_REFRESHED') setTimeout(HZ.refresh, 0);
+    });
+  }
+})();
