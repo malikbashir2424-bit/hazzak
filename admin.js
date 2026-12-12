@@ -1,17 +1,18 @@
 // لوحة الإدارة (تظهر للحسابات التي is_admin = true فقط، والحماية الحقيقية في قاعدة البيانات)
 (function () {
   var HZ = window.HZ, $ = HZ.$, esc = HZ.esc, nf = HZ.nf;
-  var AD = HZ.admin = { tab: 'topups', stats: null };
+  var AD = HZ.admin = { tab: 'wd', stats: null };
   var CLS = ['7 أرقام (الجاكبوت)', '6 أرقام', '5 أرقام', '4 أرقام', '3 أرقام'];
   var DOW = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var LOGS = { topup_approved: 'قبول شحن', topup_rejected: 'رفض شحن', withdraw_paid: 'دفع سحب', withdraw_rejected: 'رفض سحب', balance_adjust: 'تسوية رصيد',
     user_blocked: 'إيقاف حساب', user_unblocked: 'إعادة تفعيل حساب', admin_granted: 'منح صلاحية إدارة', admin_revoked: 'سحب صلاحية إدارة', pool_add: 'إضافة لصندوق الجوائز',
     setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون', referral_reward: 'مكافأة دعوة صديق', ad_saved: 'حفظ إعلان', ad_deleted: 'حذف إعلان' };
   var ROWS = [
-    ['ticket_price', 'سعر التذكرة (ج.س)'], ['max_tickets', 'أقصى تذاكر للحساب في السحب الواحد'], ['min_topup', 'أقل مبلغ شحن (ج.س)'],
-    ['max_topup', 'أقصى مبلغ شحن للطلب الواحد (ج.س)'], ['min_withdraw', 'أقل مبلغ سحب (ج.س)'], ['max_pending_topups', 'أقصى طلبات شحن معلّقة للحساب'],
-    ['payout_pct', 'نسبة صندوق الجوائز من المبيعات %'], ['jackpot_cap', 'سقف الجاكبوت (ج.س)'], ['close_minutes', 'إغلاق المبيعات قبل السحب (دقيقة)'],
+    ['free_per_draw', 'تذاكر مجانية لكل حساب في السحب'], ['max_tickets', 'أقصى تذاكر للحساب في السحب (المجانية والهدايا معاً)'],
+    ['min_withdraw', 'أقل مبلغ لتحويل الجائزة (ج.س)'], ['jackpot_cap', 'سقف الجاكبوت (ج.س)'], ['close_minutes', 'إغلاق المشاركة قبل السحب (دقيقة)'],
     ['draw_hour_utc', 'ساعة السحب الأسبوعي بتوقيت UTC (19 = 9 مساءً بتوقيت السودان)']];
+  var PRIZES = [['prize1', '7 أرقام (تُضاف للجاكبوت)'], ['prize2', '6 أرقام'], ['prize3', '5 أرقام'], ['prize4', '4 أرقام'], ['prize5', '3 أرقام'],
+    ['lucky_count', 'عدد جوائز الحظ'], ['lucky_prize', 'قيمة جائزة الحظ الواحدة (ج.س)']];
 
   function num(id) { return parseInt((($(id) || {}).value || '').replace(/[^\d-]/g, ''), 10); }
   function flag(cls, t) { return '<span class="flag ' + cls + '">' + t + '</span>'; }
@@ -87,7 +88,7 @@
     if (!isAdmin() || !$('ad-stats')) return;
     try {
       var st = AD.stats = await HZ.rpc('admin_stats');
-      $('ad-stats').innerHTML = [['مستخدمون', st.users], ['تذاكر', st.tickets], ['مبيعات ج.س', st.sales], ['أرصدة المستخدمين ج.س', st.balances_total], ['إجمالي الشحن ج.س', st.topups_total], ['إجمالي المسحوب ج.س', st.withdrawn_total]].map(function (x) {
+      $('ad-stats').innerHTML = [['مستخدمون', st.users], ['بأرقام هواتف', st.users_phone], ['تذاكر', st.tickets], ['جوائز موزّعة ج.س', st.prizes_total], ['أرباح لم تُحوَّل ج.س', st.balances_total], ['تم تحويله ج.س', st.withdrawn_total]].map(function (x) {
         return '<div><b>' + nf(x[1]) + '</b><span class="mut">' + x[0] + '</span></div>';
       }).join('');
       $('ad-carry').textContent = 'المرحَّل: ' + (st.carry || []).map(function (v, i) { return CLS[i] + ' ' + nf(v); }).join(' | ');
@@ -101,28 +102,28 @@
   function drawCard(st) {
     var d = st.draw, h = '<h2>التحكم بالسحب ' + (st.paused ? '<span class="tag rejected">متوقف ⏸</span>' : '<span class="tag approved">يعمل</span>') + '</h2>';
     if (!d) h += '<p class="mut">لا يوجد سحب مفتوح حالياً' + (st.paused ? ' (السحب متوقف، لن يُفتح سحب جديد حتى الاستئناف)' : ' (سيُفتح تلقائياً خلال دقيقة)') + '.</p>';
-    else h += '<div class="item"><span>سحب #' + d.id + ' — يبدأ <b>' + HZ.date(d.draw_time) + '</b><br><span class="mut">تُغلق المبيعات: ' + HZ.date(d.close_time) + '</span><br>' +
-      nf(d.tickets_count) + ' تذكرة — ' + nf(d.participants) + ' مشارك — مبيعات ' + nf(d.sales) + ' ج.س</span></div>';
-    h += '<button class="btn ' + (st.paused ? '' : 'sec') + '" style="margin-top:10px" onclick="HZ.admin.pause()">' + (st.paused ? '▶ استئناف المبيعات والسحب' : '⏸ إيقاف مؤقت (يوقف المبيعات والسحب الآلي)') + '</button>';
+    else h += '<div class="item"><span>سحب #' + d.id + ' — يبدأ <b>' + HZ.date(d.draw_time) + '</b><br><span class="mut">تُغلق المشاركة: ' + HZ.date(d.close_time) + '</span><br>' +
+      nf(d.tickets_count) + ' تذكرة — ' + nf(d.participants) + ' مشارك</span></div>';
+    h += '<button class="btn ' + (st.paused ? '' : 'sec') + '" style="margin-top:10px" onclick="HZ.admin.pause()">' + (st.paused ? '▶ استئناف المشاركة والسحب' : '⏸ إيقاف مؤقت (يوقف المشاركة والسحب الآلي)') + '</button>';
     if (d) {
-      h += fold('إطلاق السحب مبكراً', '<p class="mut">تُغلق المبيعات فوراً، ويبدأ السحب بعد المدة التي تحددها.</p><div class="row2"><input type="tel" id="ad-dn" value="2" inputmode="numeric" style="width:70px"><span class="mut">دقيقة من الآن</span><button class="btn" onclick="HZ.admin.drawNow()">🚀 إطلاق</button></div>');
+      h += fold('إطلاق السحب مبكراً', '<p class="mut">تُغلق المشاركة فوراً، ويبدأ السحب بعد المدة التي تحددها.</p><div class="row2"><input type="tel" id="ad-dn" value="2" inputmode="numeric" style="width:70px"><span class="mut">دقيقة من الآن</span><button class="btn" onclick="HZ.admin.drawNow()">🚀 إطلاق</button></div>');
       h += fold('تعديل موعد السحب', '<p class="mut">بتوقيت السودان.</p><div class="row2"><input type="datetime-local" id="ad-rs"><button class="btn sec" onclick="HZ.admin.reschedule()">تعديل</button></div>');
-      h += fold('إلغاء هذا السحب', '<p class="mut">يُلغى السحب ويُعاد ثمن كل التذاكر لأصحابها.</p><div class="row2"><input type="text" id="ad-cr" placeholder="السبب (يُسجَّل)"><button class="btn danger" onclick="HZ.admin.cancelDraw()">إلغاء</button></div>');
+      h += fold('إلغاء هذا السحب', '<p class="mut">يُلغى السحب وتُعاد التذاكر الهدية لأصحابها.</p><div class="row2"><input type="text" id="ad-cr" placeholder="السبب (يُسجَّل)"><button class="btn danger" onclick="HZ.admin.cancelDraw()">إلغاء</button></div>');
     }
     h += '<div class="msg" id="ad-dmsg"></div>';
-    h += '<h3 style="margin-top:16px">💰 رقم الجاكبوت</h3>' +
-      '<div class="item col"><span>المعروض للزوار الآن: <b>' + nf(st.jackpot_shown) + ' ج.س</b><br><span class="mut">الفعلي من المبيعات والمرحَّل: ' + nf(st.jackpot_real) +
-      ' — المضمون منك: ' + nf(st.jackpot_min) + '</span>' + (st.owner_funded > 0 ? '<br><span class="mut">موّلت حتى الآن: ' + nf(st.owner_funded) + ' ج.س</span>' : '') + '</span></div>' +
-      fold('تعديل الجاكبوت المضمون', '<label>الجاكبوت المضمون (ج.س) — اكتب 0 للإلغاء</label><div class="row2"><input type="tel" id="ad-jmin" value="' + (st.jackpot_min || 0) + '" inputmode="numeric" dir="ltr"><button class="btn" style="flex:0 0 90px" onclick="HZ.admin.jackpot()">حفظ</button></div>' +
-      '<p class="note">هذا الرقم يظهر للزوار ويُدفع كاملاً لو فاز أحد بالـ 7 أرقام. إذا كان الصندوق الفعلي أقل منه، الفرق يُموَّل منك لحظة السحب ويُسجَّل في السجل.</p>');
+    h += '<h3 style="margin-top:16px">💰 جوائز هذا السحب (من الراعي)</h3>' +
+      '<div class="item col"><span>الجاكبوت الآن: <b>' + nf(st.jackpot) + ' ج.س</b><br><span class="mut">تمويل كل سحب: ' + nf(st.week_budget) +
+      ' ج.س (يُدفع فقط للفائزين، والفئة بلا فائز تترحّل)</span></span></div>' +
+      fold('تعديل الجوائز', '<p class="mut">المبالغ تُضاف لكل فئة في كل سحب، وتُقسم بالتساوي بين فائزيها. جوائز الحظ تذهب لتذاكر عشوائية، جائزة واحدة لكل حساب.</p>' +
+        PRIZES.map(function (r) { return '<label>' + r[1] + '</label><input type="tel" id="pz-' + r[0] + '" inputmode="numeric" dir="ltr" value="' + (HZ.info && HZ.info[r[0]] != null ? HZ.info[r[0]] : '') + '">'; }).join('') +
+        '<button class="btn" style="margin-top:10px" onclick="HZ.admin.prizes()">حفظ الجوائز</button>');
     $('ad-draw').innerHTML = h;
   }
-  AD.jackpot = function () {
-    var v = num('ad-jmin');
-    if (isNaN(v) || v < 0) return HZ.toast('أدخل رقماً');
-    var real = (AD.stats && AD.stats.jackpot_real) || 0;
-    if (!confirm(v > real ? 'الجاكبوت المضمون ' + nf(v) + ' ج.س. لو فاز أحد ستدفع الفرق (' + nf(v - real) + ' ج.س حالياً) من جيبك. متأكد؟' : 'حفظ الجاكبوت المضمون ' + nf(v) + ' ج.س؟')) return;
-    act(function () { return HZ.rpc('admin_set_setting', { p_key: 'jackpot_min', p_value: v }); }, 'تم تحديث رقم الجاكبوت');
+  AD.prizes = async function () {
+    var vals = PRIZES.map(function (r) { return [r[0], num('pz-' + r[0])]; });
+    if (vals.some(function (v) { return isNaN(v[1]) || v[1] < 0; })) return HZ.toast('أدخل أرقاماً صحيحة');
+    if (!confirm('حفظ جوائز السحب؟ تسري على السحب الحالي والقادم.')) return;
+    act(async function () { for (var i = 0; i < vals.length; i++) await HZ.rpc('admin_set_setting', { p_key: vals[i][0], p_value: vals[i][1] }); }, 'تم حفظ الجوائز');
   };
   AD.pause = function () {
     var p = !(AD.stats && AD.stats.paused);
@@ -152,7 +153,7 @@
 
   // ---------- التبويبات ----------
   function tabs(st) {
-    var T = [['topups', 'الشحن', st.pending_topups], ['wd', 'السحب', st.pending_withdrawals], ['users', 'المستخدمون'], ['ads', 'الإعلانات'], ['settings', 'الإعدادات'], ['log', 'السجل']];
+    var T = [['wd', 'تحويل الجوائز', st.pending_withdrawals], ['users', 'المستخدمون'], ['ads', 'الإعلانات'], ['settings', 'الإعدادات'], ['log', 'السجل']];
     $('ad-tabs').innerHTML = T.map(function (t) {
       return '<button class="chip' + (AD.tab === t[0] ? ' on' : '') + '" onclick="HZ.admin.go(\'' + t[0] + '\')">' + t[1] + (t[2] ? ' <b>(' + t[2] + ')</b>' : '') + '</button>';
     }).join('');
@@ -208,15 +209,14 @@
 
   // ---------- السحب ----------
   async function tabWd() {
-    $('ad-body').innerHTML = '<div class="card"><h2>طلبات السحب المعلّقة</h2><p class="note">حوّل المبلغ من بنكك إلى الحساب المذكور ثم سجّل رقم عملية التحويل. عند الرفض يُرجَع المبلغ لرصيد المستخدم تلقائياً.</p><div class="list" id="ad-wd"><span class="mut">...</span></div></div>' +
+    $('ad-body').innerHTML = '<div class="card"><h2>طلبات تحويل الجوائز</h2><p class="note">وعدنا الفائزين بالتحويل خلال 24 ساعة. حوّل المبلغ إلى الحساب المذكور ثم سجّل رقم عملية التحويل. عند الرفض يُرجَع المبلغ لرصيد المستخدم تلقائياً.</p><div class="list" id="ad-wd"><span class="mut">...</span></div></div>' +
       '<div class="card"><h2>آخر الطلبات المراجعة</h2><input type="text" id="ad-whq" placeholder="ابحث بالاسم أو رقم الحساب" oninput="HZ.admin.filter(\'ad-wh\',\'ad-whq\')"><div class="list" id="ad-wh" style="margin-top:8px"></div></div>';
     try {
       var W = await HZ.rpc('admin_pending_withdrawals') || [];
       $('ad-wd').innerHTML = W.map(function (w) {
-        var f = [flag('', 'شحن مقبول: ' + nf(w.topups_sum) + ' | جوائز: ' + nf(w.prizes_sum) + ' | تذاكر: ' + w.tickets_count)];
+        var f = [flag('', 'جوائزه: ' + nf(w.prizes_sum) + ' | تذاكره: ' + w.tickets_count)];
         if (w.same_account_users > 0) f.push(flag('warn', '⚠ نفس رقم بنكك مستخدم في ' + w.same_account_users + ' حساب آخر'));
-        if (w.tickets_count === 0) f.push(flag('warn', '⚠ لم يشترِ أي تذكرة، سحب لمبلغ مشحون فقط'));
-        return '<div class="item col"><span><b>' + esc(w.name) + '</b> — ' + esc(w.email) + (w.phone ? ' — ' + esc(w.phone) : '') + '<br>' + nf(w.amount) + ' ج.س → حساب بنكك <b dir="ltr">' + esc(w.bank_account) + '</b><br>باسم: ' + esc(w.account_name) +
+        return '<div class="item col"><span><b>' + esc(w.name) + '</b> — ' + esc(w.email) + (w.phone ? ' — ' + esc(w.phone) : '') + '<br>' + nf(w.amount) + ' ج.س → ' + esc(w.bank_name || 'بنكك') + ' <b dir="ltr">' + esc(w.bank_account) + '</b><br>باسم: ' + esc(w.account_name) +
           '<br><span class="mut">' + HZ.date(w.created_at) + '</span></span><span class="flags">' + f.join('') + '</span>' +
           '<input type="text" id="wr-' + w.id + '" placeholder="رقم عملية التحويل" dir="ltr">' +
           '<input type="text" id="wn-' + w.id + '" placeholder="سبب الرفض (يظهر للمستخدم)">' +
@@ -305,20 +305,15 @@
       });
       h += '<label>يوم السحب الأسبوعي</label><div class="row2"><select id="s-draw_dow">' + DOW.map(function (d, i) { return '<option value="' + i + '"' + (Number(S.draw_dow) === i ? ' selected' : '') + '>' + d + '</option>'; }).join('') +
         '</select><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'draw_dow\')">حفظ</button></div></div></details>';
-      h += '<details class="card fold"><summary><h2>وسائل الدفع</h2></summary><div class="fold-b"><label class="chk"><input type="checkbox" id="s-bankak_enabled"' + (Number(S.bankak_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'bankak_enabled\')"> 🏦 بنكك</label>' +
-        '<label class="chk"><input type="checkbox" id="s-fawry_enabled"' + (Number(S.fawry_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'fawry_enabled\')"> 📱 فوري (عند التعطيل يظهر «قريباً»)</label></div></details>';
       h += '<details class="card fold"><summary><h2>دعوة صديق والإيميلات</h2></summary><div class="fold-b">' +
         '<label class="chk"><input type="checkbox" id="s-ref_enabled"' + (Number(S.ref_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'ref_enabled\')"> دعوة صديق مفعّلة</label>' +
-        '<label>عدد التذاكر المجانية لكل طرف (عند أول شحنة مقبولة للصديق)</label><div class="row2"><input type="tel" id="s-ref_tickets" value="' + (S.ref_tickets != null ? S.ref_tickets : 1) + '" inputmode="numeric" dir="ltr"><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'ref_tickets\')">حفظ</button></div>' +
-        '<label class="chk"><input type="checkbox" id="s-email_enabled"' + (Number(S.email_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'email_enabled\')"> إيميلات الإشعارات (الشحن، السحب، الفوز، الدعوة)</label>' +
+        '<label>عدد التذاكر الهدية لكل طرف (عند أول مشاركة للصديق)</label><div class="row2"><input type="tel" id="s-ref_tickets" value="' + (S.ref_tickets != null ? S.ref_tickets : 1) + '" inputmode="numeric" dir="ltr"><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'ref_tickets\')">حفظ</button></div>' +
+        '<label class="chk"><input type="checkbox" id="s-email_enabled"' + (Number(S.email_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'email_enabled\')"> إيميلات الإشعارات (الفوز، تحويل الجائزة، الدعوة)</label>' +
         '<p class="note">الخطة المجانية في Brevo تسمح بـ 300 إيميل في اليوم، تشمل إيميلات التأكيد ورموز السحب.</p></div></details>';
-      h += '<details class="card fold"><summary><h2>نسب الجوائز من الصندوق (%)</h2></summary><div class="fold-b"><div class="shares">' + [1, 2, 3, 4, 5].map(function (i) {
-        return '<div><span class="mut">' + CLS[i - 1] + '</span><input type="tel" id="sh-' + i + '" value="' + S['share' + i] + '" inputmode="numeric" dir="ltr" oninput="HZ.admin.sum()"></div>';
-      }).join('') + '</div><div class="mut" id="sh-sum" style="margin:8px 0"></div><button class="btn sec" onclick="HZ.admin.shares()">حفظ النسب</button></div></details>';
       h += '<details class="card fold"><summary><h2>صندوق الجوائز</h2></summary><div class="fold-b"><div class="mut">المرحَّل: ' + (st.carry || []).map(function (v, i) { return CLS[i] + ' ' + nf(v); }).join(' | ') + '</div>' +
-        '<label>إضافة من مالك الموقع إلى فئة</label><select id="ad-k">' + CLS.map(function (c, i) { return '<option value="' + (i + 1) + '">' + c + '</option>'; }).join('') +
+        '<label>إضافة مبلغ إضافي من الراعي إلى فئة (مرة واحدة)</label><select id="ad-k">' + CLS.map(function (c, i) { return '<option value="' + (i + 1) + '">' + c + '</option>'; }).join('') +
         '</select><label>المبلغ (ج.س)</label><input type="tel" id="ad-amt" inputmode="numeric"><div class="msg" id="ad-msg"></div><button class="btn sec" onclick="HZ.admin.addPool()">إضافة</button></div></details>';
-      $('ad-body').innerHTML = h; AD.sum();
+      $('ad-body').innerHTML = h;
     } catch (e) { $('ad-body').innerHTML = '<div class="card"><span class="mut">' + esc(HZ.errMsg(e)) + '</span></div>'; }
   }
   AD.set = function (k) {

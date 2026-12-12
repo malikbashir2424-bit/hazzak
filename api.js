@@ -28,7 +28,10 @@
     invalid_numbers: 'اختر 7 أرقام مختلفة من 1 إلى 49',
     sales_closed: 'تم إغلاق المبيعات لهذا السحب',
     insufficient_balance: 'رصيدك لا يكفي، اشحن حسابك',
-    ticket_limit: 'وصلت الحد الأقصى للتذاكر في هذا السحب',
+    ticket_limit: 'أخذت كل تذاكرك المجانية لهذا السحب. ادعُ صديقاً لتذاكر هدية إضافية',
+    phone_required: 'أضف رقم هاتفك من «حسابي» ← الإعدادات أولاً',
+    duplicate_phone: 'رقم الهاتف مسجّل في حساب آخر',
+    invalid_phone: 'رقم الهاتف غير صحيح',
     duplicate_ref: 'رقم العملية مستخدم من قبل',
     too_many_pending: 'لديك طلبات شحن كثيرة قيد المراجعة، انتظر معالجتها',
     invalid_amount: 'المبلغ غير صحيح',
@@ -63,9 +66,41 @@
     if (/rate limit/i.test(m)) return 'تجاوزنا الحد المسموح لإرسال الإيميلات حالياً. حاول مرة أخرى بعد ساعة';
     if (/Database error saving new user/i.test(m)) return 'تعذّر إنشاء الحساب بسبب خطأ في قاعدة البيانات';
     if (/seconds/i.test(m)) return 'انتظر دقيقة قبل إعادة المحاولة';
-    if (/Password should be/i.test(m)) return 'كلمة المرور قصيرة (6 أحرف على الأقل)';
+    if (/Password should|weak.?password|password.*(contain|characters)/i.test(m)) return 'كلمة المرور ضعيفة: 8 خانات على الأقل، فيها حرف كبير وحرف صغير ورقم';
+    if (/captcha/i.test(m)) return 'أكمل التحقق (أنا لست روبوتاً) ثم حاول مرة أخرى';
     if (/valid email|invalid format/i.test(m)) return 'البريد الإلكتروني غير صحيح';
     return 'حدث خطأ، حاول مرة أخرى' + (m ? ' (' + m.slice(0, 120) + ')' : '');
+  };
+
+  // كلمة المرور: 8 خانات على الأقل، فيها حرف كبير وحرف صغير ورقم
+  HZ.strongPass = function (p) { return /[a-z]/.test(p) && /[A-Z]/.test(p) && /[0-9]/.test(p) && p.length >= 8; };
+  HZ.PASS_HINT = '8 خانات على الأقل، فيها حرف كبير (A-Z) وحرف صغير (a-z) ورقم';
+
+  // Captcha (Cloudflare Turnstile): يعمل فقط إذا وُضع المفتاح في config.js
+  var CAP = { key: C.TURNSTILE_SITE_KEY || '', tok: {}, wid: {}, loading: false };
+  HZ.capOn = !!CAP.key;
+  HZ.capMount = function (id) {
+    if (!CAP.key) return;
+    delete CAP.tok[id];
+    function go() {
+      var el = document.getElementById(id); if (!el || !window.turnstile) return;
+      el.innerHTML = '';
+      CAP.wid[id] = window.turnstile.render(el, { sitekey: CAP.key, language: 'ar',
+        callback: function (t) { CAP.tok[id] = t; }, 'expired-callback': function () { delete CAP.tok[id]; } });
+    }
+    if (window.turnstile) return go();
+    (HZ._capQ = HZ._capQ || []).push(go);
+    if (CAP.loading) return;
+    CAP.loading = true;
+    window.hzCapReady = function () { (HZ._capQ || []).forEach(function (f) { f(); }); HZ._capQ = []; };
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=hzCapReady'; s.async = true;
+    document.head.appendChild(s);
+  };
+  HZ.capToken = function (id) { return CAP.key ? (CAP.tok[id] || null) : undefined; };
+  HZ.capReset = function (id) {
+    delete CAP.tok[id];
+    if (CAP.key && window.turnstile && CAP.wid[id] != null) try { window.turnstile.reset(CAP.wid[id]); } catch (e) {}
   };
 
   HZ.rpc = async function (name, args) {

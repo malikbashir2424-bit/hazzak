@@ -276,3 +276,12 @@ video.ad-media{animation:none}
   .ad-media,.ax-bob,.ax-armL,.ax-armR,.ax-fall,.ax-fl,.ax-spin,.ax-spin2,.ax-drop,.ax-fly,.ax-tw,.ax-ring,.ax-hand{animation:none}
   .ads-track{transition:none}
 }
+
+/* رسالة الثقة في الرئيسية: مجانية، لا رسوم، ممولة من الرعاة */
+.trust{background:var(--paper);border:1.5px solid var(--green);border-radius:8px;padding:14px 16px;margin:12px 0}
+.trust h2{color:var(--green);margin-bottom:6px}
+.trust ul{margin:0;padding:0 18px 0 0;display:grid;gap:6px;font-size:15px}
+.trust li::marker{color:var(--green)}
+.trust .paid{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-weight:700;color:var(--ink)}
+.trust .paid b{font-family:var(--disp);font-weight:400;font-size:19px}
+.note.ok2{background:#E3F2E9;color:var(--green)}

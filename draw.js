@@ -205,13 +205,16 @@
   async function summarize(row) {   // مطابقة تذاكر المستخدم بعد انتهاء السحب
     var box = $('mysum'); box.style.display = 'none';
     if (!row || !HZ.user) return;
-    var r = await HZ.sb.from('tickets').select('numbers,matches,prize').eq('draw_id', row.id).eq('user_id', HZ.user.id).order('matches', { ascending: false });
+    var r = await HZ.sb.from('tickets').select('numbers,matches,prize,lucky').eq('draw_id', row.id).eq('user_id', HZ.user.id).order('matches', { ascending: false });
     var T = r.data || []; if (!T.length) return;
     mine = T[0].numbers.slice();
     var total = T.reduce(function (s, t) { return s + Number(t.prize || 0); }, 0);
-    var h = '<h2>تذاكرك في هذا السحب</h2>' + (total > 0 ? '<div class="note win">مبروك، ربحت ' + nf(total) + ' ج.س، أُضيفت إلى رصيدك.</div>' : '<p class="mut">لم تربح هذه المرة، بالتوفيق في السحب القادم.</p>');
+    var h = '<h2>تذاكرك في هذا السحب</h2>' + (total > 0 ? '<div class="note win">مبروك، ربحت ' + nf(total) + ' ج.س، أُضيفت إلى رصيدك.</div>' +
+      '<p class="mut">حوّلها من «حسابي» إلى أي حساب تختاره، وتصلك خلال 24 ساعة. لا توجد أي رسوم.</p>' +
+      '<label class="chk"><input type="checkbox"' + (HZ.profile && HZ.profile.show_name ? ' checked' : '') + ' onchange="HZ.acct.saveShow(this)"> أظهر اسمي في قائمة الفائزين</label>'
+      : '<p class="mut">لم تربح هذه المرة، بالتوفيق في السحب القادم.</p>');
     h += '<div class="list">' + T.map(function (t) {
-      return '<div class="item col"><span class="bl">' + t.numbers.map(function (n) { return '<i class="' + (row.numbers.indexOf(n) > -1 ? 'mh' : 'mb') + '">' + n + '</i>'; }).join('') + '</span><span class="between"><span class="mut">طابقت ' + t.matches + '</span>' + (t.prize > 0 ? '<span class="tag">' + nf(t.prize) + ' ج.س</span>' : '') + '</span></div>';
+      return '<div class="item col"><span class="bl">' + t.numbers.map(function (n) { return '<i class="' + (row.numbers.indexOf(n) > -1 ? 'mh' : 'mb') + '">' + n + '</i>'; }).join('') + '</span><span class="between"><span class="mut">طابقت ' + t.matches + (t.lucky ? ' + جائزة حظ' : '') + '</span>' + (t.prize > 0 ? '<span class="tag">' + nf(t.prize) + ' ج.س</span>' : '') + '</span></div>';
     }).join('') + '</div>';
     box.innerHTML = h; box.style.display = 'block';
     if (total > 0 && HZ.celebrate) HZ.celebrate();   // احتفال بالكرات عند الفوز

@@ -59,7 +59,12 @@
       HZ.info = i; skew = new Date(i.now).getTime() - Date.now();
       var j = HZ.nf(i.jackpot);
       countTo(Number(i.jackpot) || 0); $('jtop').textContent = 'الجائزة: ' + j;
-      if (i.ticket_price) $('pr').textContent = nf(i.ticket_price);
+      var pl = $('paidline');   // دليل للزوار: كم دفعنا للفائزين حتى الآن
+      if (pl) {
+        if (Number(i.paid_total) > 0) { pl.innerHTML = 'حوّلنا حتى الآن <b>' + nf(i.paid_total) + '</b> ج.س إلى الفائزين، بدون أي رسوم.'; pl.style.display = 'block'; }
+        else if (Number(i.winners_total) > 0) { pl.innerHTML = 'فاز حتى الآن <b>' + nf(i.winners_total) + '</b> مشارك، بدون أي رسوم.'; pl.style.display = 'block'; }
+        else pl.style.display = 'none';
+      }
       $('cdwhen').textContent = i.open ? HZ.date(i.draw_time) : '';
       $('pausebar').style.display = i.paused ? 'block' : 'none';
       fillRules(i);
@@ -95,11 +100,11 @@
 
       $('tk').className = W.length ? '' : 'still';
       $('tk').innerHTML = W.length ? W.concat(W).map(function (w) {
-        return esc(w.name || 'فائز') + ' — ' + w.matches + ' أرقام — ' + nf(w.prize) + ' ج.س';
+        return esc(w.name || 'فائز') + ' — ' + winKind(w) + ' — ' + nf(w.prize) + ' ج.س';
       }).join('<span class="sep"></span>') : 'لا فائزين بعد. أول فائز يظهر هنا.';
 
       $('wl').innerHTML = W.map(function (w) {
-        return '<div class="item"><span>' + esc(w.name || 'فائز مجهول') + ' <span class="mut">(' + w.matches + ' أرقام)</span><br><span class="mut">' + HZ.date(w.draw_time) + '</span></span><b>' + nf(w.prize) + ' ج.س</b></div>';
+        return '<div class="item"><span>' + esc(w.name || 'فائز مجهول') + ' <span class="mut">(' + winKind(w) + ')</span><br><span class="mut">' + HZ.date(w.draw_time) + '</span></span><b>' + nf(w.prize) + ' ج.س</b></div>';
       }).join('') || '<span class="mut">لا فائزين بعد.</span>';
 
       if (H[0]) {
@@ -108,13 +113,15 @@
         $('lastinfo').textContent = HZ.date(H[0].draw_time) + ' — ' + (j && j.winners > 0 ? 'فاز بالجاكبوت ' + j.winners + ' (' + nf(j.prize) + ' ج.س)' : 'لا فائز بالجاكبوت، الجائزة ترحّلت');
       }
       $('hist').innerHTML = H.map(function (d) {
-        var rs = (d.results || []).map(function (x) { return x.matches + ': ' + x.winners + ' فائز'; }).join(' | ');
+        var rs = (d.results || []).map(function (x) { return (x.lucky ? 'الحظ' : x.matches) + ': ' + x.winners + ' فائز'; }).join(' | ');
         return '<div class="hist"><b>' + HZ.date(d.draw_time) + '</b><span class="bl">' + d.numbers.map(function (n) { return '<i class="mb">' + n + '</i>'; }).join('') + '</span><span class="mut">' + rs + '</span></div>';
       }).join('') || '<span class="mut">لا سحوبات سابقة.</span>';
     } catch (e) { console.error(e); }
   };
 
-  // ---------- اختيار الأرقام وشراء التذاكر ----------
+  function winKind(w) { return w.lucky && (w.matches || 0) < 3 ? 'جائزة الحظ' : w.matches + ' أرقام' + (w.lucky ? ' + الحظ' : ''); }
+
+  // ---------- اختيار الأرقام وأخذ التذاكر المجانية ----------
   var grid = document.createElement('div'); grid.className = 'grid';
   for (var k = 1; k <= 49; k++) (function (k) {
     var b = document.createElement('button'); b.textContent = k;
@@ -135,21 +142,28 @@
 
   var lastMsg = { t: '', good: false, link: false };
   var LINK = ' <a href="#tickets" class="lnk">عرض تذاكري</a>';
+  function ticketsLeft() {
+    var i = HZ.info || {}, per = Number(i.free_per_draw) || 3, mx = Number(i.max_tickets) || 10, used = HZ.myTickets || 0,
+        bonus = (HZ.profile && HZ.profile.free_tickets) || 0;
+    return { per: per, used: used, bonus: bonus, left: Math.max(0, Math.min(mx - used, Math.max(per - used, 0) + bonus)) };
+  }
   function renderBuy() {
     var b = $('bcard'); if (!b) return;
-    if (!HZ.configured) { b.innerHTML = '<h2>الشراء</h2><p class="mut">الموقع قيد الإعداد.</p>'; return; }
-    if (!HZ.user) { b.innerHTML = '<h2>سجّل دخولك لتشتري</h2><p class="mut">حسابك يحفظ تذاكرك ويطابقها تلقائياً بعد السحب.</p><a class="btn" href="#acct">تسجيل / دخول</a>'; return; }
-    var price = (HZ.info && HZ.info.ticket_price) || 10000, closed = salesClosed(), paused = HZ.info && HZ.info.paused,
-        free = (HZ.profile && HZ.profile.free_tickets) || 0;
-    b.innerHTML = '<h2>الدفع من رصيدك</h2><div class="item"><span>رصيدك</span><b>' + nf(HZ.balance) + ' ج.س</b></div>' +
-      (free > 0 ? '<p class="note win">عندك ' + free + ' تذكرة مجانية، تُستخدم تلقائياً في شرائك القادم.</p>' : '') +
-      '<div class="item" style="margin-top:8px"><span>سعر التذكرة</span><b>' + nf(price) + ' ج.س</b></div>' +
+    if (!HZ.configured) { b.innerHTML = '<h2>المشاركة</h2><p class="mut">الموقع قيد الإعداد.</p>'; return; }
+    if (!HZ.user) { b.innerHTML = '<h2>سجّل دخولك لتشارك مجاناً</h2><p class="mut">التسجيل مجاني، وحسابك يحفظ تذاكرك ويطابقها تلقائياً بعد السحب.</p><a class="btn" href="#acct">تسجيل / دخول</a>'; return; }
+    var t = ticketsLeft(), closed = salesClosed(), paused = HZ.info && HZ.info.paused, noPhone = !(HZ.profile && HZ.profile.phone);
+    var off = closed || noPhone || t.left === 0;
+    b.innerHTML = '<h2>تذاكرك المجانية</h2>' +
+      '<div class="item"><span>استخدمت في هذا السحب</span><b>' + Math.min(t.used, t.per) + ' من ' + t.per + '</b></div>' +
+      (t.bonus > 0 ? '<div class="item" style="margin-top:8px"><span>تذاكر هدية إضافية</span><b>' + t.bonus + '</b></div>' : '') +
       (HZ.myTickets ? '<a class="item mytk" style="margin-top:8px" href="#tickets"><span>تذاكري في السحب القادم</span><b>' + HZ.myTickets + '</b></a>' : '') +
-      (closed ? '<p class="note">' + (paused ? 'المبيعات متوقفة مؤقتاً.' : 'المبيعات مغلقة لهذا السحب. ستُفتح بعد السحب مباشرة.') + '</p>' : '') +
+      (noPhone ? '<p class="note">أضف رقم هاتفك أولاً حتى تأخذ تذاكرك. <a href="#acct" class="lnk">حسابي ← الإعدادات</a></p>' : '') +
+      (closed ? '<p class="note">' + (paused ? 'المشاركة متوقفة مؤقتاً.' : 'المشاركة مغلقة لهذا السحب. تُفتح بعد السحب مباشرة.') + '</p>' : '') +
+      (!closed && !noPhone && t.left === 0 ? '<p class="note">أخذت كل تذاكرك لهذا السحب. <a href="#acct" class="lnk">ادعُ صديقاً</a> لتذاكر هدية إضافية.</p>' : '') +
       '<div class="msg' + (lastMsg.good ? ' good' : '') + '" id="bm">' + esc(lastMsg.t) + (lastMsg.link ? LINK : '') + '</div>' +
-      '<button class="btn" style="margin-top:10px" ' + (closed ? 'disabled' : '') + ' onclick="HZ.app.buy()">اشترِ التذكرة المختارة</button>' +
-      '<div class="row2"><input type="tel" id="rq" value="3" inputmode="numeric" style="width:70px"><button class="btn sec" ' + (closed ? 'disabled' : '') + ' onclick="HZ.app.buyRandom()">اشترِ تذاكر عشوائية</button></div>' +
-      (HZ.balance < price && !free ? '<p class="mut">رصيدك لا يكفي. <a href="#acct">اشحن حسابك</a></p>' : '');
+      '<button class="btn" style="margin-top:10px" ' + (off ? 'disabled' : '') + ' onclick="HZ.app.buy()">خذ التذكرة بالأرقام المختارة</button>' +
+      '<div class="row2"><input type="tel" id="rq" value="' + Math.max(1, t.left) + '" inputmode="numeric" style="width:70px"><button class="btn sec" ' + (off ? 'disabled' : '') + ' onclick="HZ.app.buyRandom()">خذ تذاكر بأرقام عشوائية</button></div>' +
+      '<p class="mut">مجاناً بالكامل. لا نطلب منك أي رسوم.</p>';
   }
   function bm(t, good, link) { lastMsg = { t: t, good: !!good, link: !!link }; var e = $('bm'); if (e) { e.innerHTML = esc(t) + (link ? LINK : ''); e.className = 'msg' + (good ? ' good' : ''); } }
 
@@ -157,15 +171,15 @@
   P.buy = async function () {
     if (buying) return; if (sel.length !== 7) return bm('اختر 7 أرقام أولاً');
     buying = true;
-    try { var r = await buyOne(sel); bm((r.free ? 'تم استخدام تذكرة مجانية: ' : 'تم شراء التذكرة: ') + sorted(sel).join(' - ') + '. رصيدك ' + nf(r.balance) + ' ج.س', true, true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
+    try { var r = await buyOne(sel); bm((r.bonus ? 'أخذت تذكرة هدية: ' : 'أخذت تذكرتك المجانية: ') + sorted(sel).join(' - ') + '. متبقي لك ' + r.left + ' في هذا السحب.', true, true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
     catch (e) { bm(HZ.errMsg(e)); } finally { buying = false; }
   };
   P.buyRandom = async function () {
     if (buying) return;
-    var n = Math.max(1, Math.min(20, parseInt($('rq').value, 10) || 1)), done = 0, err = null; buying = true;
+    var n = Math.max(1, Math.min(ticketsLeft().left || 1, parseInt($('rq').value, 10) || 1)), done = 0, err = null; buying = true;
     try { for (var i = 0; i < n; i++) { await buyOne(rand7()); done++; } } catch (e) { err = e; }
     buying = false; await HZ.refresh(); P.loadInfo();
-    bm((done ? 'تم شراء ' + done + ' تذكرة عشوائية. ' : '') + (err ? HZ.errMsg(err) : ''), !err, done > 0);
+    bm((done ? 'أخذت ' + done + ' تذكرة بأرقام عشوائية. ' : '') + (err ? HZ.errMsg(err) : ''), !err, done > 0);
   };
 
   // ---------- التطبيق على الشاشة الرئيسية ----------
