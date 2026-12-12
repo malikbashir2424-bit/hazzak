@@ -110,7 +110,7 @@
       if (H[0]) {
         $('lastres').innerHTML = ballsHtml(sorted(H[0].numbers));
         var j = H[0].results && H[0].results[0];
-        $('lastinfo').textContent = HZ.date(H[0].draw_time) + ' — ' + (j && j.winners > 0 ? 'فاز بالجاكبوت ' + j.winners + ' (' + nf(j.prize) + ' ج.س)' : 'لا فائز بالجاكبوت، الجائزة ترحّلت');
+        $('lastinfo').textContent = HZ.date(H[0].draw_time) + ' — ' + (j && j.winners > 0 ? 'فاز بالجاكبوت ' + j.winners + ' (' + nf(j.prize) + ' ج.س)' : 'لا فائز بالجاكبوت هذه المرة');
       }
       $('hist').innerHTML = H.map(function (d) {
         var rs = (d.results || []).map(function (x) { return (x.lucky ? 'الحظ' : x.matches) + ': ' + x.winners + ' فائز'; }).join(' | ');

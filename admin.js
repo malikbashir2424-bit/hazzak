@@ -6,12 +6,12 @@
   var DOW = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var LOGS = { topup_approved: 'قبول شحن', topup_rejected: 'رفض شحن', withdraw_paid: 'دفع سحب', withdraw_rejected: 'رفض سحب', balance_adjust: 'تسوية رصيد',
     user_blocked: 'إيقاف حساب', user_unblocked: 'إعادة تفعيل حساب', admin_granted: 'منح صلاحية إدارة', admin_revoked: 'سحب صلاحية إدارة', pool_add: 'إضافة لصندوق الجوائز',
-    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون', referral_reward: 'مكافأة دعوة صديق', ad_saved: 'حفظ إعلان', ad_deleted: 'حذف إعلان' };
+    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون', referral_reward: 'مكافأة دعوة صديق', unclaimed_carried: 'ترحيل جائزة لم تُربح', unclaimed_returned: 'إرجاع جائزة للراعي', ad_saved: 'حفظ إعلان', ad_deleted: 'حذف إعلان' };
   var ROWS = [
     ['free_per_draw', 'تذاكر مجانية لكل حساب في السحب'], ['max_tickets', 'أقصى تذاكر للحساب في السحب (المجانية والهدايا معاً)'],
     ['min_withdraw', 'أقل مبلغ لتحويل الجائزة (ج.س)'], ['jackpot_cap', 'سقف الجاكبوت (ج.س)'], ['close_minutes', 'إغلاق المشاركة قبل السحب (دقيقة)'],
     ['draw_hour_utc', 'ساعة السحب الأسبوعي بتوقيت UTC (19 = 9 مساءً بتوقيت السودان)']];
-  var PRIZES = [['prize1', '7 أرقام (تُضاف للجاكبوت)'], ['prize2', '6 أرقام'], ['prize3', '5 أرقام'], ['prize4', '4 أرقام'], ['prize5', '3 أرقام'],
+  var PRIZES = [['prize1', '7 أرقام (الجاكبوت)'], ['prize2', '6 أرقام'], ['prize3', '5 أرقام'], ['prize4', '4 أرقام'], ['prize5', '3 أرقام'],
     ['lucky_count', 'عدد جوائز الحظ'], ['lucky_prize', 'قيمة جائزة الحظ الواحدة (ج.س)']];
 
   function num(id) { return parseInt((($(id) || {}).value || '').replace(/[^\d-]/g, ''), 10); }
@@ -91,7 +91,7 @@
       $('ad-stats').innerHTML = [['مستخدمون', st.users], ['بأرقام هواتف', st.users_phone], ['تذاكر', st.tickets], ['جوائز موزّعة ج.س', st.prizes_total], ['أرباح لم تُحوَّل ج.س', st.balances_total], ['تم تحويله ج.س', st.withdrawn_total]].map(function (x) {
         return '<div><b>' + nf(x[1]) + '</b><span class="mut">' + x[0] + '</span></div>';
       }).join('');
-      $('ad-carry').textContent = 'المرحَّل: ' + (st.carry || []).map(function (v, i) { return CLS[i] + ' ' + nf(v); }).join(' | ');
+      $('ad-carry').textContent = 'مُرحَّل للسحب القادم: ' + (st.carry || []).map(function (v, i) { return CLS[i] + ' ' + nf(v); }).join(' | ');
       drawCard(st);
       tabs(st);
     } catch (e) { $('ad-stats').innerHTML = '<span class="mut">' + esc(HZ.errMsg(e)) + '</span>'; return; }
@@ -113,12 +113,26 @@
     h += '<div class="msg" id="ad-dmsg"></div>';
     h += '<h3 style="margin-top:16px">💰 جوائز هذا السحب (من الراعي)</h3>' +
       '<div class="item col"><span>الجاكبوت الآن: <b>' + nf(st.jackpot) + ' ج.س</b><br><span class="mut">تمويل كل سحب: ' + nf(st.week_budget) +
-      ' ج.س (يُدفع فقط للفائزين، والفئة بلا فائز تترحّل)</span></span></div>' +
-      fold('تعديل الجوائز', '<p class="mut">المبالغ تُضاف لكل فئة في كل سحب، وتُقسم بالتساوي بين فائزيها. جوائز الحظ تذهب لتذاكر عشوائية، جائزة واحدة لكل حساب.</p>' +
+      ' ج.س (يُدفع فقط للفائزين)</span></span></div>' + unclaimedHtml(st) +
+      fold('تعديل الجوائز', '<p class="mut">جوائز السحب الحالي. حدّثها كل أسبوع حسب الميزانية، وتبقى كما هي إذا لم تغيّرها. كل فئة تُقسم بالتساوي بين فائزيها، وجوائز الحظ لتذاكر عشوائية (جائزة واحدة لكل حساب).</p>' +
         PRIZES.map(function (r) { return '<label>' + r[1] + '</label><input type="tel" id="pz-' + r[0] + '" inputmode="numeric" dir="ltr" value="' + (HZ.info && HZ.info[r[0]] != null ? HZ.info[r[0]] : '') + '">'; }).join('') +
         '<button class="btn" style="margin-top:10px" onclick="HZ.admin.prizes()">حفظ الجوائز</button>');
     $('ad-draw').innerHTML = h;
   }
+  // جوائز لم تُربح: المدير يقرر ترحيلها للسحب القادم أو إرجاعها للراعي
+  function unclaimedHtml(st) {
+    var U = st.unclaimed || [];
+    if (!U.length) return '';
+    return '<h3 style="margin-top:14px">جوائز لم تُربح (تنتظر قرارك)</h3><div class="list">' + U.map(function (u) {
+      return '<div class="item col"><span><b>' + CLS[u.klass - 1] + '</b> — ' + nf(u.amount) + ' ج.س<br><span class="mut">سحب ' + HZ.date(u.draw_time) + '</span></span>' +
+        '<span class="between"><button class="btn" style="width:48%" onclick="HZ.admin.unclaimed(' + u.id + ',true)">ترحيل</button>' +
+        '<button class="btn sec" style="width:48%" onclick="HZ.admin.unclaimed(' + u.id + ',false)">إرجاع للراعي</button></span></div>';
+    }).join('') + '</div>';
+  }
+  AD.unclaimed = function (id, carry) {
+    if (!confirm(carry ? 'ترحيل المبلغ وإضافته لنفس الفئة في السحب القادم؟' : 'إرجاع المبلغ للراعي؟ لن يُضاف لأي سحب.')) return;
+    act(function () { return HZ.rpc('admin_decide_unclaimed', { p_id: id, p_carry: carry }); }, carry ? 'تم الترحيل للسحب القادم' : 'تم الإرجاع للراعي');
+  };
   AD.prizes = async function () {
     var vals = PRIZES.map(function (r) { return [r[0], num('pz-' + r[0])]; });
     if (vals.some(function (v) { return isNaN(v[1]) || v[1] < 0; })) return HZ.toast('أدخل أرقاماً صحيحة');
