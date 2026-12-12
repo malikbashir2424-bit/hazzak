@@ -36,6 +36,21 @@
     var m = $('myhome'); if (m) { m.style.display = n > 0 ? 'flex' : 'none'; $('myhome-n').textContent = n; }
   }
 
+  // رقم الجاكبوت يعدّ لفوق (أول مرة من الصفر، وبعدها من الرقم السابق)
+  var jShown = null;
+  function countTo(v) {
+    var el = $('jbig'), from = jShown == null ? 0 : jShown, d = from === 0 ? 1600 : 900, t0 = null;
+    jShown = v;
+    function put(n) { el.innerHTML = nf(n) + ' <small>ج.س</small>'; }
+    if (from === v || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { put(v); return; }
+    requestAnimationFrame(function f(t) {
+      if (t0 == null) t0 = t;
+      var k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3);
+      put(Math.round(from + (v - from) * e));
+      if (k < 1 && jShown === v) requestAnimationFrame(f);
+    });
+  }
+
   // ---------- معلومات السحب الحالي والعدّاد ----------
   P.loadInfo = async function () {
     if (!HZ.configured) return;
@@ -43,7 +58,7 @@
       var i = await HZ.rpc('current_info');
       HZ.info = i; skew = new Date(i.now).getTime() - Date.now();
       var j = HZ.nf(i.jackpot);
-      $('jbig').innerHTML = j + ' <small>ج.س</small>'; $('jtop').textContent = 'الجائزة: ' + j;
+      countTo(Number(i.jackpot) || 0); $('jtop').textContent = 'الجائزة: ' + j;
       if (i.ticket_price) $('pr').textContent = nf(i.ticket_price);
       $('cdwhen').textContent = i.open ? HZ.date(i.draw_time) : '';
       $('pausebar').style.display = i.paused ? 'block' : 'none';
@@ -196,11 +211,22 @@
     try { history.replaceState(null, '', location.pathname + location.search + '#acct'); } catch (e) { location.hash = '#acct'; }
     setTimeout(function () { HZ.toast(m); }, 400);
   })();
+  // رجوع من رابط تأكيد الحساب: الرابط يؤكد الإيميل فقط ولا يُدخل في الحساب، فنوضح ذلك
+  if (/[?&]confirmed=1/.test(location.search)) {
+    HZ._confirmed = true;
+    try { history.replaceState(null, '', location.pathname + '#acct'); } catch (e) { location.hash = '#acct'; }
+  }
   window.addEventListener('hashchange', function () { route(); HZ.sync(); });   // عند فتح أي صفحة: نحدّث الرصيد
   route(); setInterval(tick, 1000);
   if (!HZ.configured) { $('cfgwarn').style.display = 'block'; renderBuy(); return; }
   (async function () {
-    await HZ.refresh(); await P.loadInfo(); await P.loadPublic();
+    await HZ.refresh();
+    if (HZ._confirmed) {
+      HZ._confirmed = false;
+      HZ.toast(HZ.user ? 'تم تأكيد الحساب الجديد. أنت الآن داخل بحساب ' + HZ.user.email + '، وللدخول بالحساب الجديد سجّل خروج ثم ادخل ببياناته.'
+                       : 'تم تأكيد حسابك. سجّل دخولك الآن.', 9000);
+    }
+    await P.loadInfo(); await P.loadPublic();
     setInterval(P.loadInfo, 30000); setInterval(P.loadPublic, 60000);
     setInterval(HZ.sync, 30000);   // وكل 30 ثانية
     document.addEventListener('visibilitychange', function () { if (!document.hidden) HZ.sync(); });   // عند الرجوع للموقع (مهم في الآيفون)

@@ -83,7 +83,7 @@
         if (!$('au-age').checked) return msg('au-msg', 'يجب تأكيد أن عمرك 18 سنة فأكثر');
         var ref = $('au-ref') ? $('au-ref').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '', meta = { name: name };
         if (ref) meta.ref = ref;
-        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: meta, emailRedirectTo: location.origin + location.pathname } });
+        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: meta, emailRedirectTo: location.origin + location.pathname + '?confirmed=1' } });
         if (s.error) throw s.error;
         clearRef();
         if (s.data.user && s.data.user.identities && s.data.user.identities.length === 0) return msg('au-msg', 'هذا البريد مسجّل من قبل، سجّل دخولك');

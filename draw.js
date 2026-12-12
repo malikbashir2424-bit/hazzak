@@ -214,6 +214,7 @@
       return '<div class="item col"><span class="bl">' + t.numbers.map(function (n) { return '<i class="' + (row.numbers.indexOf(n) > -1 ? 'mh' : 'mb') + '">' + n + '</i>'; }).join('') + '</span><span class="between"><span class="mut">طابقت ' + t.matches + '</span>' + (t.prize > 0 ? '<span class="tag">' + nf(t.prize) + ' ج.س</span>' : '') + '</span></div>';
     }).join('') + '</div>';
     box.innerHTML = h; box.style.display = 'block';
+    if (total > 0 && HZ.celebrate) HZ.celebrate();   // احتفال بالكرات عند الفوز
   }
   function finished(row) {
     return async function () {

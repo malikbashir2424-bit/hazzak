@@ -213,3 +213,66 @@ details.fold[open]>summary::after{transform:rotate(135deg);margin-top:4px}
 .card>details.fold>summary,.fold-b>details.fold>summary{padding:10px 12px}
 .card>details.fold>.fold-b{padding:0 12px 12px}
 @media (prefers-reduced-motion:reduce){details.fold>summary::after{transition:none}}
+
+/* شريط الإعلانات (تحت بطاقة الجاكبوت، ارتفاعه ثلث البطاقة تقريباً) */
+.ads{margin:12px 0 0}
+.ads-view{aspect-ratio:340/130;max-height:220px;overflow:hidden;border-radius:10px}
+.ads-track{display:flex;direction:ltr;height:100%;transition:transform .5s ease}
+.ads-slide{flex:0 0 100%;height:100%;direction:rtl}
+.ads-dots{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.ads-dots button{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:#C3C9D6;cursor:pointer}
+.ads-dots button.on{background:var(--ink);width:20px;border-radius:4px}
+.ad{--bg:#1D2B64;--a1:#FFC72C;--fg:#FFFFFF;--fg2:#DCE2F5;--btn:#FFC72C;--btnfg:#111A45;--note:#3B9B5F;
+  position:relative;height:100%;background:var(--bg);color:var(--fg);display:grid;grid-template-columns:1fr 44%;overflow:hidden;border-radius:10px}
+.ad.t-ball{--bg:#FFC72C;--a1:#1D2B64;--fg:#111A45;--fg2:#3A3000;--btn:#1D2B64;--btnfg:#FFFFFF;--note:#22744A}
+.ad.t-green{--bg:#22744A;--a1:#FFC72C;--fg:#FFFFFF;--fg2:#DDF0E4;--btn:#FFC72C;--btnfg:#111A45;--note:#C0DD97}
+.ad.t-red{--bg:#C8102E;--a1:#FFC72C;--fg:#FFFFFF;--fg2:#FBE5E8;--btn:#FFC72C;--btnfg:#111A45;--note:#3B9B5F}
+.ad-tx{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;padding:10px 14px;min-width:0}
+.ad-t{font-family:var(--disp);font-weight:400;font-size:clamp(17px,5.2vw,28px);line-height:1.15;color:var(--a1)}
+.ad.t-ball .ad-t{color:var(--fg)}
+.ad-s{font-size:clamp(11px,3.3vw,14px);line-height:1.5;color:var(--fg2)}
+.ad-cta{margin-top:4px;background:var(--btn);color:var(--btnfg);font-weight:700;font-size:13px;line-height:1;padding:8px 14px;border-radius:6px;text-decoration:none;white-space:nowrap}
+.ad-art{position:relative;height:100%}
+.ad-art svg{position:absolute;inset:0;width:100%;height:100%}
+.ad.has-media{display:block}
+.ad-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:kb 9s ease-in-out infinite alternate}
+video.ad-media{animation:none}
+.ad.has-media .ad-tx{position:absolute;top:0;bottom:0;right:0;width:58%;background:rgba(17,26,69,.72)}
+.ad.has-media.t-ball .ad-tx{background:rgba(255,199,44,.85)}
+.ad.has-media.t-green .ad-tx{background:rgba(34,116,74,.8)}
+.ad.has-media.t-red .ad-tx{background:rgba(200,16,46,.8)}
+.ad-mini{aspect-ratio:340/130;max-width:420px;width:100%;margin:6px 0}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.12)}}
+@keyframes ax-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes ax-wl{from{transform:rotate(-7deg)}to{transform:rotate(5deg)}}
+@keyframes ax-wr{from{transform:rotate(6deg)}to{transform:rotate(-6deg)}}
+@keyframes ax-fall{0%{transform:translateY(-30px) rotate(0)}100%{transform:translateY(160px) rotate(260deg)}}
+@keyframes ax-fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes ax-spin{to{transform:rotate(360deg)}}
+@keyframes ax-spin2{to{transform:rotate(-360deg)}}
+@keyframes ax-drop{0%,40%{transform:translateY(0);opacity:0}45%{opacity:1}75%{transform:translateY(26px)}85%{transform:translateY(22px)}100%{transform:translateY(26px);opacity:1}}
+@keyframes ax-fly{0%{transform:translate(56px,84px) rotate(-20deg)}50%{transform:translate(75px,46px) rotate(0)}100%{transform:translate(94px,84px) rotate(20deg)}}
+@keyframes ax-tw{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes ax-ring{0%,60%,100%{transform:rotate(0)}65%{transform:rotate(-7deg)}70%{transform:rotate(7deg)}75%{transform:rotate(-6deg)}80%{transform:rotate(6deg)}85%{transform:rotate(-3deg)}90%{transform:rotate(3deg)}}
+.ax-bob{animation:ax-bob 1.2s ease-in-out infinite}
+.ax-armL{transform-origin:52px 90px;animation:ax-wl .6s ease-in-out infinite alternate}
+.ax-armR{transform-origin:88px 90px;animation:ax-wr .6s ease-in-out infinite alternate}
+.ax-fall{transform-box:fill-box;transform-origin:center;animation:ax-fall 2.6s linear infinite}
+.ax-fl{animation:ax-fl 2s ease-in-out infinite}
+.ax-spin{transform-origin:75px 50px;animation:ax-spin 2.2s linear infinite}
+.ax-spin2{transform-origin:75px 50px;animation:ax-spin2 1.7s linear infinite}
+.ax-drop{animation:ax-drop 2.4s ease-in infinite}
+.ax-fly{animation:ax-fly 1.8s ease-in-out infinite alternate}
+.ax-tw{animation:ax-tw 1.6s ease-in-out infinite}
+.ax-ring{transform-origin:75px 72px;animation:ax-ring 2.5s ease-in-out infinite}
+.ax-hand{transform-origin:75px 72px;animation:ax-spin 3s linear infinite}
+
+/* احتفال الفوز */
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.confetti i{position:absolute;top:-30px;border-radius:50%;box-shadow:inset -3px -3px 0 rgba(0,0,0,.15);animation-name:cf;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes cf{to{transform:translateY(110vh) rotate(360deg)}}
+
+@media (prefers-reduced-motion:reduce){
+  .ad-media,.ax-bob,.ax-armL,.ax-armR,.ax-fall,.ax-fl,.ax-spin,.ax-spin2,.ax-drop,.ax-fly,.ax-tw,.ax-ring,.ax-hand{animation:none}
+  .ads-track{transition:none}
+}

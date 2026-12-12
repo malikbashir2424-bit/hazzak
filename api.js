@@ -17,10 +17,10 @@
     try { return new Date(s).toLocaleString('en-GB', { timeZone: 'Africa/Khartoum', dateStyle: 'medium', timeStyle: 'short' }); }
     catch (e) { return String(s); }
   };
-  HZ.toast = function (m) {
+  HZ.toast = function (m, ms) {
     var t = HZ.$('toast'); if (!t) return;
     t.textContent = m; t.className = 'on';
-    clearTimeout(HZ._tt); HZ._tt = setTimeout(function () { t.className = ''; }, 3000);
+    clearTimeout(HZ._tt); HZ._tt = setTimeout(function () { t.className = ''; }, ms || 3000);
   };
 
   var ERR = {

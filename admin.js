@@ -6,7 +6,7 @@
   var DOW = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var LOGS = { topup_approved: 'قبول شحن', topup_rejected: 'رفض شحن', withdraw_paid: 'دفع سحب', withdraw_rejected: 'رفض سحب', balance_adjust: 'تسوية رصيد',
     user_blocked: 'إيقاف حساب', user_unblocked: 'إعادة تفعيل حساب', admin_granted: 'منح صلاحية إدارة', admin_revoked: 'سحب صلاحية إدارة', pool_add: 'إضافة لصندوق الجوائز',
-    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون', referral_reward: 'مكافأة دعوة صديق' };
+    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون', referral_reward: 'مكافأة دعوة صديق', ad_saved: 'حفظ إعلان', ad_deleted: 'حذف إعلان' };
   var ROWS = [
     ['ticket_price', 'سعر التذكرة (ج.س)'], ['max_tickets', 'أقصى تذاكر للحساب في السحب الواحد'], ['min_topup', 'أقل مبلغ شحن (ج.س)'],
     ['max_topup', 'أقصى مبلغ شحن للطلب الواحد (ج.س)'], ['min_withdraw', 'أقل مبلغ سحب (ج.س)'], ['max_pending_topups', 'أقصى طلبات شحن معلّقة للحساب'],
@@ -152,14 +152,14 @@
 
   // ---------- التبويبات ----------
   function tabs(st) {
-    var T = [['topups', 'الشحن', st.pending_topups], ['wd', 'السحب', st.pending_withdrawals], ['users', 'المستخدمون'], ['settings', 'الإعدادات'], ['log', 'السجل']];
+    var T = [['topups', 'الشحن', st.pending_topups], ['wd', 'السحب', st.pending_withdrawals], ['users', 'المستخدمون'], ['ads', 'الإعلانات'], ['settings', 'الإعدادات'], ['log', 'السجل']];
     $('ad-tabs').innerHTML = T.map(function (t) {
       return '<button class="chip' + (AD.tab === t[0] ? ' on' : '') + '" onclick="HZ.admin.go(\'' + t[0] + '\')">' + t[1] + (t[2] ? ' <b>(' + t[2] + ')</b>' : '') + '</button>';
     }).join('');
   }
   AD.go = function (t) { AD.tab = t; if (AD.stats) tabs(AD.stats); AD.show(); };
   AD.show = function () {
-    ({ topups: tabTopups, wd: tabWd, users: tabUsers, settings: tabSettings, log: tabLog })[AD.tab]();
+    ({ topups: tabTopups, wd: tabWd, users: tabUsers, ads: function () { HZ.ads.adminTab(); }, settings: tabSettings, log: tabLog })[AD.tab]();
   };
   AD.filter = function (listId, qId) {
     var q = (($(qId) || {}).value || '').trim().toLowerCase();
