@@ -188,6 +188,14 @@
   });
   HZ.onSync(function (changed) { paintMine(); if (changed) renderBuy(); });
   $('contact').textContent = 'واتساب: ' + HZ.cfg.WHATSAPP + ' — بريد: ' + HZ.cfg.CONTACT_EMAIL;
+  // رابط من الإيميل (تأكيد/استعادة) منتهي أو مستخدم: Supabase يرجّع خطأ في الرابط، فنوضحه بدل السكوت
+  (function () {
+    var h = location.hash || '';
+    if (!/error_code=|[#&]error=/.test(h)) return;
+    var m = /otp_expired|expired/i.test(h) ? 'هذا الرابط مستخدم من قبل أو انتهت صلاحيته. سجّل دخولك بالحساب الصحيح.' : 'تعذّر فتح الرابط. سجّل دخولك.';
+    try { history.replaceState(null, '', location.pathname + location.search + '#acct'); } catch (e) { location.hash = '#acct'; }
+    setTimeout(function () { HZ.toast(m); }, 400);
+  })();
   window.addEventListener('hashchange', function () { route(); HZ.sync(); });   // عند فتح أي صفحة: نحدّث الرصيد
   route(); setInterval(tick, 1000);
   if (!HZ.configured) { $('cfgwarn').style.display = 'block'; renderBuy(); return; }
