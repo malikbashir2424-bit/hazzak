@@ -124,15 +124,17 @@
     var b = $('bcard'); if (!b) return;
     if (!HZ.configured) { b.innerHTML = '<h2>الشراء</h2><p class="mut">الموقع قيد الإعداد.</p>'; return; }
     if (!HZ.user) { b.innerHTML = '<h2>سجّل دخولك لتشتري</h2><p class="mut">حسابك يحفظ تذاكرك ويطابقها تلقائياً بعد السحب.</p><a class="btn" href="#acct">تسجيل / دخول</a>'; return; }
-    var price = (HZ.info && HZ.info.ticket_price) || 10000, closed = salesClosed(), paused = HZ.info && HZ.info.paused;
+    var price = (HZ.info && HZ.info.ticket_price) || 10000, closed = salesClosed(), paused = HZ.info && HZ.info.paused,
+        free = (HZ.profile && HZ.profile.free_tickets) || 0;
     b.innerHTML = '<h2>الدفع من رصيدك</h2><div class="item"><span>رصيدك</span><b>' + nf(HZ.balance) + ' ج.س</b></div>' +
+      (free > 0 ? '<p class="note win">عندك ' + free + ' تذكرة مجانية، تُستخدم تلقائياً في شرائك القادم.</p>' : '') +
       '<div class="item" style="margin-top:8px"><span>سعر التذكرة</span><b>' + nf(price) + ' ج.س</b></div>' +
       (HZ.myTickets ? '<a class="item mytk" style="margin-top:8px" href="#tickets"><span>تذاكري في السحب القادم</span><b>' + HZ.myTickets + '</b></a>' : '') +
       (closed ? '<p class="note">' + (paused ? 'المبيعات متوقفة مؤقتاً.' : 'المبيعات مغلقة لهذا السحب. ستُفتح بعد السحب مباشرة.') + '</p>' : '') +
       '<div class="msg' + (lastMsg.good ? ' good' : '') + '" id="bm">' + esc(lastMsg.t) + (lastMsg.link ? LINK : '') + '</div>' +
       '<button class="btn" style="margin-top:10px" ' + (closed ? 'disabled' : '') + ' onclick="HZ.app.buy()">اشترِ التذكرة المختارة</button>' +
       '<div class="row2"><input type="tel" id="rq" value="3" inputmode="numeric" style="width:70px"><button class="btn sec" ' + (closed ? 'disabled' : '') + ' onclick="HZ.app.buyRandom()">اشترِ تذاكر عشوائية</button></div>' +
-      (HZ.balance < price ? '<p class="mut">رصيدك لا يكفي. <a href="#acct">اشحن حسابك</a></p>' : '');
+      (HZ.balance < price && !free ? '<p class="mut">رصيدك لا يكفي. <a href="#acct">اشحن حسابك</a></p>' : '');
   }
   function bm(t, good, link) { lastMsg = { t: t, good: !!good, link: !!link }; var e = $('bm'); if (e) { e.innerHTML = esc(t) + (link ? LINK : ''); e.className = 'msg' + (good ? ' good' : ''); } }
 
@@ -140,7 +142,7 @@
   P.buy = async function () {
     if (buying) return; if (sel.length !== 7) return bm('اختر 7 أرقام أولاً');
     buying = true;
-    try { var r = await buyOne(sel); bm('تم شراء التذكرة: ' + sorted(sel).join(' - ') + '. رصيدك ' + nf(r.balance) + ' ج.س', true, true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
+    try { var r = await buyOne(sel); bm((r.free ? 'تم استخدام تذكرة مجانية: ' : 'تم شراء التذكرة: ') + sorted(sel).join(' - ') + '. رصيدك ' + nf(r.balance) + ' ج.س', true, true); sel = []; paint(); await HZ.refresh(); P.loadInfo(); }
     catch (e) { bm(HZ.errMsg(e)); } finally { buying = false; }
   };
   P.buyRandom = async function () {
@@ -151,6 +153,32 @@
     bm((done ? 'تم شراء ' + done + ' تذكرة عشوائية. ' : '') + (err ? HZ.errMsg(err) : ''), !err, done > 0);
   };
 
+  // ---------- التطبيق على الشاشة الرئيسية ----------
+  var installEvt = null;
+  function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+  function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function hidden() { try { return localStorage.getItem('hz_inst_off') === '1'; } catch (e) { return false; } }
+  function showInstall() {
+    var box = $('inst'); if (!box || standalone() || hidden()) return;
+    if (isIOS()) $('inst-t').textContent = 'من Safari: اضغط زر المشاركة أسفل الشاشة، ثم «إضافة إلى الشاشة الرئيسية».';
+    else if (installEvt) { $('inst-t').textContent = 'افتح حظّك بضغطة واحدة من شاشة جوالك، بدون متصفح.'; $('inst-b').style.display = 'block'; }
+    else return;
+    box.style.display = 'block';
+  }
+  P.install = async function () {
+    if (!installEvt) return;
+    installEvt.prompt();
+    try { await installEvt.userChoice; } catch (e) {}
+    installEvt = null; $('inst').style.display = 'none';
+  };
+  P.hideInstall = function () { try { localStorage.setItem('hz_inst_off', '1'); } catch (e) {} $('inst').style.display = 'none'; };
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; showInstall(); });
+  window.addEventListener('appinstalled', function () { var b = $('inst'); if (b) b.style.display = 'none'; });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+  showInstall();
+
   // ---------- التشغيل ----------
   HZ.onAuth(function () {
     $('adminlink').style.display = HZ.profile && HZ.profile.is_admin ? 'inline' : 'none';
@@ -158,12 +186,15 @@
     paintMine();
     renderBuy();
   });
+  HZ.onSync(function (changed) { paintMine(); if (changed) renderBuy(); });
   $('contact').textContent = 'واتساب: ' + HZ.cfg.WHATSAPP + ' — بريد: ' + HZ.cfg.CONTACT_EMAIL;
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', function () { route(); HZ.sync(); });   // عند فتح أي صفحة: نحدّث الرصيد
   route(); setInterval(tick, 1000);
   if (!HZ.configured) { $('cfgwarn').style.display = 'block'; renderBuy(); return; }
   (async function () {
     await HZ.refresh(); await P.loadInfo(); await P.loadPublic();
     setInterval(P.loadInfo, 30000); setInterval(P.loadPublic, 60000);
+    setInterval(HZ.sync, 30000);   // وكل 30 ثانية
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) HZ.sync(); });   // عند الرجوع للموقع (مهم في الآيفون)
   })();
 })();

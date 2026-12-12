@@ -58,6 +58,7 @@
     if (/Invalid login credentials/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة';
     if (/already registered/i.test(m)) return 'هذا البريد مسجّل من قبل، سجّل دخولك';
     if (/Email not confirmed/i.test(m)) return 'أكّد بريدك من الرابط الذي وصلك أولاً';
+    if (/Invalid TOTP|invalid.*code/i.test(m)) return 'رمز التطبيق غير صحيح، اكتب الرمز الظاهر الآن';
     if (/expired or is invalid|Token has expired/i.test(m)) return 'الرمز غير صحيح أو منتهي';
     if (/rate limit/i.test(m)) return 'تجاوزنا الحد المسموح لإرسال الإيميلات حالياً. حاول مرة أخرى بعد ساعة';
     if (/Database error saving new user/i.test(m)) return 'تعذّر إنشاء الحساب بسبب خطأ في قاعدة البيانات';
@@ -73,6 +74,8 @@
     return r.data;
   };
   HZ.onAuth = function (fn) { HZ.listeners.push(fn); };
+  HZ.syncListeners = [];
+  HZ.onSync = function (fn) { HZ.syncListeners.push(fn); };
 
   HZ.refresh = async function () {
     if (!HZ.configured) return;
@@ -87,6 +90,29 @@
       } else { HZ.profile = null; HZ.balance = 0; HZ.myTickets = 0; }
     } catch (e) { console.error(e); }
     HZ.listeners.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+  };
+
+  // تحديث خفيف للرصيد وعدد التذاكر بدون إعادة رسم الصفحة (لا يمسح ما يكتبه المستخدم في النماذج)
+  HZ.sync = async function () {
+    if (!HZ.configured || HZ._syncing) return;
+    HZ._syncing = true;
+    try {
+      var s = await HZ.sb.auth.getSession();
+      var u = s.data && s.data.session ? s.data.session.user : null;
+      if ((u ? u.id : null) !== (HZ.user ? HZ.user.id : null)) { HZ._syncing = false; await HZ.refresh(); return; }
+      if (!u) return;
+      var p = await HZ.sb.from('profiles').select('*').eq('id', u.id).maybeSingle();
+      if (p.error || !p.data) return;
+      var bal = Number(await HZ.rpc('my_balance'));
+      var tk = Number(await HZ.rpc('my_ticket_count')) || 0;
+      var old = HZ.profile || {}, np = p.data;
+      var big = !!old.is_admin !== !!np.is_admin || !!old.blocked !== !!np.blocked;
+      var changed = bal !== HZ.balance || tk !== HZ.myTickets || old.name !== np.name || old.free_tickets !== np.free_tickets;
+      HZ.user = u; HZ.profile = np; HZ.balance = bal; HZ.myTickets = tk;
+      if (big) HZ.listeners.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+      else HZ.syncListeners.forEach(function (f) { try { f(changed); } catch (e) { console.error(e); } });
+    } catch (e) { console.error(e); }
+    finally { HZ._syncing = false; }
   };
 
   if (HZ.configured) {

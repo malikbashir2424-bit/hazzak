@@ -3,6 +3,16 @@
   var HZ = window.HZ, $ = HZ.$, esc = HZ.esc, nf = HZ.nf;
   var A = HZ.acct = { mode: 'in', busy: false, wd: null, open: {} };
 
+  // رابط الدعوة: ?ref=CODE يُحفظ ويُعبّأ تلقائياً في نموذج التسجيل
+  (function () {
+    var r = '';
+    try { r = (new URLSearchParams(location.search).get('ref') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12); } catch (e) {}
+    if (r) { try { localStorage.setItem('hz_ref', r); } catch (e) {} A.mode = 'up'; }
+  })();
+  function savedRef() { try { return localStorage.getItem('hz_ref') || ''; } catch (e) { return ''; } }
+  function refLink() { return location.origin + location.pathname + '?ref=' + encodeURIComponent((HZ.profile && HZ.profile.ref_code) || '') + '#acct'; }
+  function freeText() { var f = (HZ.profile && HZ.profile.free_tickets) || 0; return f > 0 ? '+ ' + f + ' تذكرة مجانية' : ''; }
+
   var KIND = { topup: 'شحن', ticket: 'شراء تذكرة', prize: 'جائزة', withdraw: 'سحب', withdraw_refund: 'استرجاع سحب', adjust: 'تسوية', ticket_refund: 'إرجاع ثمن تذكرة' };
   var ST = { pending: 'بانتظار المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض', paid: 'تم الدفع' };
   function inf(k, d) { return HZ.info && HZ.info[k] != null ? HZ.info[k] : d; }
@@ -21,6 +31,16 @@
     if (!A.busy && location.hash === '#acct') A.render();
     if (location.hash === '#tickets') A.renderTickets();
   });
+  // التحديث التلقائي: نغيّر الرصيد وعدد التذاكر في مكانهما فقط، بدون مسح النماذج
+  HZ.onSync(function (changed) {
+    if (location.hash === '#acct' && HZ.user && !HZ.recovery && $('ac-bal')) {
+      $('ac-bal').textContent = nf(HZ.balance) + ' ج.س';
+      var t = $('ac-tk'); if (t) t.textContent = 'تذاكري' + (HZ.myTickets ? ' (' + HZ.myTickets + ' في السحب القادم)' : '');
+      var fr = $('ac-free'); if (fr) fr.textContent = freeText();
+      if (!A.busy) A.load();
+    }
+    if (location.hash === '#tickets' && changed) A.renderTickets();
+  });
 
   // ---------- تسجيل الدخول والتسجيل ----------
   function authHtml() {
@@ -29,6 +49,7 @@
     if (m === 'up') h += '<label>الاسم</label><input type="text" id="au-name" maxlength="40" autocomplete="name">';
     h += '<label>البريد الإلكتروني</label><input type="email" id="au-email" autocomplete="email" dir="ltr">';
     if (m !== 'reset') h += '<label>كلمة المرور</label><input type="password" id="au-pass" autocomplete="' + (m === 'in' ? 'current-password' : 'new-password') + '">';
+    if (m === 'up' && inf('ref_enabled', true) !== false) h += '<label>كود الدعوة (اختياري)</label><input type="text" id="au-ref" maxlength="12" dir="ltr" value="' + esc(savedRef()) + '">';
     if (m === 'up') h += '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="au-age" style="width:auto"> أؤكد أن عمري 18 سنة فأكثر</label>';
     h += '<div class="msg" id="au-msg"></div><button class="btn" id="au-btn" onclick="HZ.acct.submitAuth()">' + (m === 'in' ? 'دخول' : m === 'up' ? 'إنشاء الحساب' : 'إرسال رابط الاستعادة') + '</button>';
     h += '<p style="text-align:center">';
@@ -54,8 +75,11 @@
         var name = $('au-name').value.trim();
         if (name.length < 2) return msg('au-msg', 'أدخل اسمك');
         if (!$('au-age').checked) return msg('au-msg', 'يجب تأكيد أن عمرك 18 سنة فأكثر');
-        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: { name: name } } });
+        var ref = $('au-ref') ? $('au-ref').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '', meta = { name: name };
+        if (ref) meta.ref = ref;
+        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: meta } });
         if (s.error) throw s.error;
+        try { localStorage.removeItem('hz_ref'); } catch (e) {}
         if (s.data.user && s.data.user.identities && s.data.user.identities.length === 0) return msg('au-msg', 'هذا البريد مسجّل من قبل، سجّل دخولك');
         if (!s.data.session) { msg('au-msg', 'تم إرسال رابط التأكيد إلى بريدك. افتحه ثم سجّل دخولك.', true); return; }
         location.hash = '#home';
@@ -86,8 +110,8 @@
     var bankOn = inf('bankak_enabled', true) !== false, fawryOn = inf('fawry_enabled', false) === true;
     var h = '';
     if (p.blocked) h += '<div class="pausebar">حسابك موقوف مؤقتاً. تواصل مع الدعم لمعرفة السبب.</div>';
-    h += '<div class="card hero"><div>أهلاً ' + esc(p.name || '') + '</div><div style="opacity:.85">رصيدك</div><div class="big" id="ac-bal">' + nf(HZ.balance) + ' ج.س</div></div>';
-    h += '<a class="card mytk" href="#tickets"><span>تذاكري' + (HZ.myTickets ? ' (' + HZ.myTickets + ' في السحب القادم)' : '') + '</span><span class="tag">عرض</span></a>';
+    h += '<div class="card hero"><div>أهلاً ' + esc(p.name || '') + '</div><div style="opacity:.85">رصيدك</div><div class="big" id="ac-bal">' + nf(HZ.balance) + ' ج.س</div><div id="ac-free" style="font-weight:700">' + freeText() + '</div></div>';
+    h += '<a class="card mytk" href="#tickets"><span id="ac-tk">تذاكري' + (HZ.myTickets ? ' (' + HZ.myTickets + ' في السحب القادم)' : '') + '</span><span class="tag">عرض</span></a>';
 
     h += '<div class="card"><h2>شحن الرصيد</h2>';
     h += '<label>المبلغ (ج.س)</label><input type="tel" id="tp-amt" value="' + minT + '" inputmode="numeric">';
@@ -111,6 +135,15 @@
       '<label>اسم صاحب الحساب</label><input type="text" id="wd-name" maxlength="60">' +
       '<div class="msg" id="wd-msg"></div><button class="btn sec" id="wd-send" onclick="HZ.acct.wdCode()">إرسال رمز التأكيد إلى بريدي</button>' +
       '<div id="wd-s2" style="display:none"><label>الرمز الذي وصل إلى ' + esc(HZ.user.email) + '</label><input type="tel" id="wd-code" inputmode="numeric" maxlength="10" dir="ltr"><button class="btn" id="wd-go" style="margin-top:10px" onclick="HZ.acct.wdConfirm()">تأكيد وإرسال طلب السحب</button></div>');
+    if (inf('ref_enabled', true) !== false && p.ref_code) {
+      var rt = inf('ref_tickets', 1);
+      h += fold('ref', 'ادعُ صديقاً',
+        '<p class="mut">شارك رابطك. لما صاحبك يسجّل ويشحن رصيده أول مرة، كل واحد فيكم ياخد ' + rt + ' تذكرة مجانية.</p>' +
+        '<label>كود الدعوة</label><div class="item"><b dir="ltr" style="font-size:18px">' + esc(p.ref_code) + '</b></div>' +
+        '<label>رابط الدعوة</label><input type="text" id="ref-link" readonly dir="ltr" value="' + esc(refLink()) + '" onclick="this.select()">' +
+        '<div class="row2"><button class="btn sec" onclick="HZ.acct.copyRef()">نسخ الرابط</button><a class="btn" target="_blank" rel="noopener" href="' + esc(A.waLink()) + '">واتساب</a></div>' +
+        '<div class="mut" id="ref-stats" style="margin-top:10px"></div>');
+    }
     h += fold('tpl', 'طلبات الشحن', '<div class="list" id="tp-list"><span class="mut">...</span></div>');
     h += fold('wdl', 'طلبات السحب', '<div class="list" id="wd-list"><span class="mut">...</span></div>');
     h += fold('lg', 'كشف الحساب', '<div class="list" id="lg-list"><span class="mut">...</span></div>');
@@ -125,6 +158,16 @@
     return '<details class="card fold" id="fd-' + k + '"' + (A.open[k] ? ' open' : '') + ' ontoggle="HZ.acct.tog(\'' + k + '\', this.open)"><summary><h2>' + title + '</h2></summary><div class="fold-b">' + body + '</div></details>';
   }
   A.tog = function (k, on) { A.open[k] = !!on; };
+
+  A.waLink = function () {
+    return 'https://wa.me/?text=' + encodeURIComponent('جرّب حظّك في سحب الجمعة. سجّل من رابطي، ولما تشحن أول مرة ناخد الاتنين تذكرة مجانية: ' + refLink());
+  };
+  A.copyRef = function () {
+    var t = refLink(), el = $('ref-link');
+    function old() { if (el) { el.select(); try { document.execCommand('copy'); HZ.toast('تم نسخ الرابط'); } catch (e) { HZ.toast('انسخ الرابط يدوياً'); } } }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { HZ.toast('تم نسخ الرابط'); }, old);
+    else old();
+  };
   function shut(k) { A.open[k] = false; var d = $('fd-' + k); if (d) d.open = false; }
 
   A.destChange = function () {
@@ -258,6 +301,12 @@
       return '<div class="item"><span>' + nf(w.amount) + ' ج.س → ' + esc(w.bank_account) + '<br><span class="mut">' + HZ.date(w.created_at) + (w.pay_ref ? ' — عملية ' + esc(w.pay_ref) : '') + '</span>' +
         (w.status === 'rejected' && w.admin_note ? '<br><span class="neg">السبب: ' + esc(w.admin_note) + '</span>' : '') + '</span><span class="tag ' + w.status + '">' + ST[w.status] + '</span></div>';
     }).join('') || none);
+    if ($('ref-stats')) {
+      try {
+        var rs = await HZ.rpc('my_referrals');
+        put('ref-stats', 'سجّل برابطك: ' + nf(rs.invited) + ' — شحنوا وأخذتم التذكرة: ' + nf(rs.rewarded));
+      } catch (e) {}
+    }
     put('lg-list', (q[2].data || []).map(function (l) {
       return '<div class="item"><span>' + (KIND[l.kind] || l.kind) + (l.note ? ' — ' + esc(l.note) : '') + '<br><span class="mut">' + HZ.date(l.created_at) + '</span></span><b dir="ltr" class="' + (l.amount < 0 ? 'neg' : 'pos') + '">' + (l.amount > 0 ? '+' : '') + nf(l.amount) + '</b></div>';
     }).join('') || none);
@@ -268,7 +317,7 @@
     var box = $('tickets'); if (!box) return;
     if (!HZ.configured) { box.innerHTML = '<div class="card"><h2>تذاكري</h2><p class="mut">الموقع قيد الإعداد.</p></div>'; return; }
     if (!HZ.user) { box.innerHTML = '<div class="card"><h2>تذاكري</h2><p class="mut">سجّل دخولك لترى تذاكرك.</p><a class="btn" href="#acct">تسجيل / دخول</a></div>'; return; }
-    var r = await HZ.sb.from('tickets').select('id,numbers,matches,prize,draw_id,draws(draw_time,status,numbers)').eq('user_id', HZ.user.id).order('id', { ascending: false }).limit(200);
+    var r = await HZ.sb.from('tickets').select('id,numbers,matches,prize,free,draw_id,draws(draw_time,status,numbers)').eq('user_id', HZ.user.id).order('id', { ascending: false }).limit(200);
     var T = r.data || [], groups = [], idx = {};
     T.forEach(function (t) {
       if (idx[t.draw_id] == null) { idx[t.draw_id] = groups.length; groups.push({ draw: t.draws || {}, id: t.draw_id, list: [] }); }
@@ -288,7 +337,7 @@
         var balls = t.numbers.map(function (n) { return '<i class="' + (dn && dn.indexOf(n) > -1 ? 'mh' : 'mb') + '">' + n + '</i>'; }).join('');
         var s = st === 'open' ? '<span class="mut">بانتظار السحب</span>' : st === 'cancelled' ? '<span class="mut">ملغاة</span>' :
           (t.prize > 0 ? '<span class="tag">ربحت ' + nf(t.prize) + ' ج.س</span>' : '<span class="mut">طابقت ' + (t.matches || 0) + '</span>');
-        return '<div class="item col"><span class="bl">' + balls + '</span><span class="between"><span class="mut">تذكرة #' + t.id + '</span>' + s + '</span></div>';
+        return '<div class="item col"><span class="bl">' + balls + '</span><span class="between"><span class="mut">تذكرة #' + t.id + (t.free ? ' — مجانية' : '') + '</span>' + s + '</span></div>';
       }).join('') + '</div></div>';
     });
     box.innerHTML = h;

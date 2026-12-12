@@ -6,7 +6,7 @@
   var DOW = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var LOGS = { topup_approved: 'قبول شحن', topup_rejected: 'رفض شحن', withdraw_paid: 'دفع سحب', withdraw_rejected: 'رفض سحب', balance_adjust: 'تسوية رصيد',
     user_blocked: 'إيقاف حساب', user_unblocked: 'إعادة تفعيل حساب', admin_granted: 'منح صلاحية إدارة', admin_revoked: 'سحب صلاحية إدارة', pool_add: 'إضافة لصندوق الجوائز',
-    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون' };
+    setting: 'تعديل إعداد', shares: 'تعديل نسب الجوائز', paused: 'إيقاف مؤقت للسحب', resumed: 'استئناف السحب', draw_now: 'إطلاق السحب مبكراً', reschedule: 'تعديل موعد السحب', draw_cancelled: 'إلغاء السحب', jackpot_guarantee: 'تمويل الجاكبوت المضمون', referral_reward: 'مكافأة دعوة صديق' };
   var ROWS = [
     ['ticket_price', 'سعر التذكرة (ج.س)'], ['max_tickets', 'أقصى تذاكر للحساب في السحب الواحد'], ['min_topup', 'أقل مبلغ شحن (ج.س)'],
     ['max_topup', 'أقصى مبلغ شحن للطلب الواحد (ج.س)'], ['min_withdraw', 'أقل مبلغ سحب (ج.س)'], ['max_pending_topups', 'أقصى طلبات شحن معلّقة للحساب'],
@@ -16,7 +16,7 @@
   function num(id) { return parseInt((($(id) || {}).value || '').replace(/[^\d-]/g, ''), 10); }
   function flag(cls, t) { return '<span class="flag ' + cls + '">' + t + '</span>'; }
   async function act(fn, okMsg, keepBody) {
-    try { await fn(); HZ.toast(okMsg); await AD.load(keepBody); if (HZ.app) HZ.app.loadInfo(); }
+    try { await fn(); HZ.toast(okMsg); await AD.load(keepBody); if (HZ.app) HZ.app.loadInfo(); if (HZ.sync) HZ.sync(); }
     catch (e) { HZ.toast(HZ.errMsg(e)); }
   }
   // نموذج قابل للطي: مغلق افتراضياً، ويُغلق تلقائياً بعد الحفظ لأن الصفحة تُعاد رسمها
@@ -26,9 +26,58 @@
   }
   function isAdmin() { return HZ.configured && HZ.profile && HZ.profile.is_admin; }
 
-  AD.render = function () {
+  // ---------- التحقق بخطوتين (رمز من تطبيق المصادقة) قبل فتح اللوحة ----------
+  // مقفول حالياً. يوم الأمان: غيّر false إلى true، ثم نفّذ 05-admin-mfa.sql بعد تسجيل التطبيق
+  var MFA_REQUIRED = false;
+  function mfaCard(inner) { return '<div class="card"><h2>تأمين لوحة الإدارة</h2>' + inner + '</div>'; }
+  function codeBox(btn) {
+    return '<label>الرمز المكوّن من 6 أرقام</label><input type="tel" id="mfa-code" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="one-time-code">' +
+      '<div class="msg" id="mfa-msg"></div><button class="btn" id="mfa-btn" onclick="HZ.admin.mfaVerify()">' + btn + '</button>';
+  }
+  async function mfaGate(box) {
+    var a = await HZ.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (a.error) throw a.error;
+    if (a.data.currentLevel === 'aal2') return true;
+    if (a.data.nextLevel === 'aal2') {
+      var F = await HZ.sb.auth.mfa.listFactors();
+      if (F.error) throw F.error;
+      AD.factor = F.data.totp[0].id;
+      box.innerHTML = mfaCard('<p class="mut">افتح تطبيق المصادقة واكتب الرمز الظاهر لحظّك.</p>' + codeBox('دخول اللوحة'));
+      return false;
+    }
+    box.innerHTML = mfaCard('<p class="mut">جارٍ التجهيز...</p>');
+    var L = await HZ.sb.auth.mfa.listFactors();
+    var old = ((L.data && L.data.all) || []).filter(function (f) { return f.status !== 'verified'; });
+    for (var i = 0; i < old.length; i++) { try { await HZ.sb.auth.mfa.unenroll({ factorId: old[i].id }); } catch (e) {} }
+    var e = await HZ.sb.auth.mfa.enroll({ factorType: 'totp', issuer: 'Hazaak', friendlyName: 'admin-' + Date.now() });
+    if (e.error) throw e.error;
+    AD.factor = e.data.id;
+    box.innerHTML = mfaCard('<p class="mut">مرة واحدة فقط: حمّل تطبيق Google Authenticator أو Microsoft Authenticator على جوالك، ثم امسح الرمز أو أدخل المفتاح يدوياً. بعدها ستحتاج رمز التطبيق عند كل دخول للوحة.</p>' +
+      '<img class="thumb" style="background:#fff;max-width:220px;padding:8px" src="' + esc(e.data.totp.qr_code) + '" alt="رمز QR">' +
+      '<label>المفتاح (للإدخال اليدوي)</label><code dir="ltr" style="display:block;word-break:break-all;text-align:left">' + esc(e.data.totp.secret) + '</code>' +
+      '<p><a class="lnk" href="' + esc(e.data.totp.uri) + '">فتح في تطبيق المصادقة (من نفس الجوال)</a></p>' + codeBox('تأكيد وتفعيل'));
+    return false;
+  }
+  AD.mfaVerify = async function () {
+    var c = (($('mfa-code') || {}).value || '').replace(/\D/g, ''), m = $('mfa-msg'), b = $('mfa-btn');
+    if (c.length !== 6) { m.textContent = 'أدخل الرمز المكوّن من 6 أرقام'; return; }
+    b.disabled = true;
+    var r = await HZ.sb.auth.mfa.challengeAndVerify({ factorId: AD.factor, code: c });
+    b.disabled = false;
+    if (r.error) { m.textContent = HZ.errMsg(r.error); return; }
+    HZ.toast('تم التحقق'); AD.render();
+  };
+
+  AD.render = async function () {
     var box = $('admin');
     if (!isAdmin()) { box.innerHTML = '<div class="card"><h2>الإدارة</h2><p class="mut">غير مصرح. سجّل دخولك بحساب الإدارة.</p></div>'; return; }
+    if (MFA_REQUIRED) {
+      if (AD.gating) return;
+      AD.gating = true;
+      try { if (!(await mfaGate(box))) return; }
+      catch (e) { box.innerHTML = mfaCard('<p class="mut">' + esc(HZ.errMsg(e)) + '</p>'); return; }
+      finally { AD.gating = false; }
+    }
     box.innerHTML = '<div class="card"><h2>لوحة الإدارة</h2><div class="stats" id="ad-stats"><span class="mut">...</span></div><div class="mut" id="ad-carry" style="margin-top:8px"></div></div>' +
       '<div class="card" id="ad-draw"></div><div class="chips tabs" id="ad-tabs"></div><div id="ad-body"></div>';
     AD.load();
@@ -258,6 +307,11 @@
         '</select><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'draw_dow\')">حفظ</button></div></div></details>';
       h += '<details class="card fold"><summary><h2>وسائل الدفع</h2></summary><div class="fold-b"><label class="chk"><input type="checkbox" id="s-bankak_enabled"' + (Number(S.bankak_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'bankak_enabled\')"> 🏦 بنكك</label>' +
         '<label class="chk"><input type="checkbox" id="s-fawry_enabled"' + (Number(S.fawry_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'fawry_enabled\')"> 📱 فوري (عند التعطيل يظهر «قريباً»)</label></div></details>';
+      h += '<details class="card fold"><summary><h2>دعوة صديق والإيميلات</h2></summary><div class="fold-b">' +
+        '<label class="chk"><input type="checkbox" id="s-ref_enabled"' + (Number(S.ref_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'ref_enabled\')"> دعوة صديق مفعّلة</label>' +
+        '<label>عدد التذاكر المجانية لكل طرف (عند أول شحنة مقبولة للصديق)</label><div class="row2"><input type="tel" id="s-ref_tickets" value="' + (S.ref_tickets != null ? S.ref_tickets : 1) + '" inputmode="numeric" dir="ltr"><button class="btn sec" style="flex:0 0 80px" onclick="HZ.admin.set(\'ref_tickets\')">حفظ</button></div>' +
+        '<label class="chk"><input type="checkbox" id="s-email_enabled"' + (Number(S.email_enabled) ? ' checked' : '') + ' onchange="HZ.admin.toggle(\'email_enabled\')"> إيميلات الإشعارات (الشحن، السحب، الفوز، الدعوة)</label>' +
+        '<p class="note">الخطة المجانية في Brevo تسمح بـ 300 إيميل في اليوم، تشمل إيميلات التأكيد ورموز السحب.</p></div></details>';
       h += '<details class="card fold"><summary><h2>نسب الجوائز من الصندوق (%)</h2></summary><div class="fold-b"><div class="shares">' + [1, 2, 3, 4, 5].map(function (i) {
         return '<div><span class="mut">' + CLS[i - 1] + '</span><input type="tel" id="sh-' + i + '" value="' + S['share' + i] + '" inputmode="numeric" dir="ltr" oninput="HZ.admin.sum()"></div>';
       }).join('') + '</div><div class="mut" id="sh-sum" style="margin:8px 0"></div><button class="btn sec" onclick="HZ.admin.shares()">حفظ النسب</button></div></details>';
