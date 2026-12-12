@@ -9,6 +9,11 @@
     try { r = (new URLSearchParams(location.search).get('ref') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12); } catch (e) {}
     if (r) { try { localStorage.setItem('hz_ref', r); } catch (e) {} A.mode = 'up'; }
   })();
+  // يمسح كود الدعوة من الجهاز والرابط (بعد التسجيل أو الدخول أو الخروج) حتى لا يُنسب حساب آخر لنفس الداعي
+  function clearRef() {
+    try { localStorage.removeItem('hz_ref'); } catch (e) {}
+    if (location.search) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  }
   function savedRef() { try { return localStorage.getItem('hz_ref') || ''; } catch (e) { return ''; } }
   function refLink() { return location.origin + location.pathname + '?ref=' + encodeURIComponent((HZ.profile && HZ.profile.ref_code) || '') + '#acct'; }
   function freeText() { var f = (HZ.profile && HZ.profile.free_tickets) || 0; return f > 0 ? '+ ' + f + ' تذكرة مجانية' : ''; }
@@ -28,6 +33,7 @@
     A.load();
   };
   HZ.onAuth(function () {
+    if (HZ.user) { clearRef(); if (A.mode === 'up') A.mode = 'in'; }
     if (!A.busy && location.hash === '#acct') A.render();
     if (location.hash === '#tickets') A.renderTickets();
   });
@@ -77,9 +83,9 @@
         if (!$('au-age').checked) return msg('au-msg', 'يجب تأكيد أن عمرك 18 سنة فأكثر');
         var ref = $('au-ref') ? $('au-ref').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '', meta = { name: name };
         if (ref) meta.ref = ref;
-        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: meta } });
+        var s = await HZ.sb.auth.signUp({ email: email, password: pass, options: { data: meta, emailRedirectTo: location.origin + location.pathname } });
         if (s.error) throw s.error;
-        try { localStorage.removeItem('hz_ref'); } catch (e) {}
+        clearRef();
         if (s.data.user && s.data.user.identities && s.data.user.identities.length === 0) return msg('au-msg', 'هذا البريد مسجّل من قبل، سجّل دخولك');
         if (!s.data.session) { msg('au-msg', 'تم إرسال رابط التأكيد إلى بريدك. افتحه ثم سجّل دخولك.', true); return; }
         location.hash = '#home';
@@ -91,7 +97,7 @@
     } catch (e) { msg('au-msg', HZ.errMsg(e)); }
     finally { btn.disabled = false; }
   };
-  A.logout = async function () { A.open = {}; await HZ.sb.auth.signOut(); HZ.toast('تم تسجيل الخروج'); };
+  A.logout = async function () { A.open = {}; A.mode = 'in'; clearRef(); await HZ.sb.auth.signOut(); HZ.toast('تم تسجيل الخروج'); };
 
   function recoveryHtml() {
     return '<div class="card"><h2>كلمة مرور جديدة</h2><label>كلمة المرور الجديدة</label><input type="password" id="rc-pass" autocomplete="new-password"><div class="msg" id="rc-msg"></div><button class="btn" onclick="HZ.acct.saveNewPass()">حفظ</button></div>';
